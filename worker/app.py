@@ -8,9 +8,7 @@ from typing import Optional
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
 
-ROOT = Path(__file__).resolve().parent
 WAN_DIR = Path(os.getenv("WAN_DIR", "/opt/Wan2.2"))
 MODEL_DIR = Path(os.getenv("MODEL_DIR", "/models/Wan2.2-TI2V-5B"))
 OUTPUT_DIR = Path(os.getenv("OUTPUT_DIR", "/data/outputs"))
@@ -21,9 +19,10 @@ MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "20"))
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 INPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-app = FastAPI(title="VisionEdit Wan Worker", version="0.1.0")
+app = FastAPI(title="VisionEdit Wan Worker", version="0.2.0")
 _jobs: dict[str, dict] = {}
 _lock = threading.Lock()
+_generation_semaphore = threading.Semaphore(1)
 
 
 def _authorized(authorization: Optional[str]) -> None:
@@ -31,6 +30,37 @@ def _authorized(authorization: Optional[str]) -> None:
         raise HTTPException(status_code=503, detail="Worker API key is not configured.")
     if authorization != f"Bearer {API_KEY}":
         raise HTTPException(status_code=401, detail="Invalid worker API key.")
+
+
+def _gpu_details() -> dict:
+    if not shutil.which("nvidia-smi"):
+        return {"available": False, "name": None}
+    try:
+        result = subprocess.run(
+            ["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        if result.returncode != 0:
+            return {"available": False, "name": None}
+        name = result.stdout.strip().splitlines()[0] if result.stdout.strip() else None
+        return {"available": bool(name), "name": name}
+    except (OSError, subprocess.TimeoutExpired):
+        return {"available": False, "name": None}
+
+
+def _model_files_present() -> bool:
+    if not MODEL_DIR.is_dir():
+        return False
+    try:
+        return any(
+            path.is_file() and path.stat().st_size > 0
+            for path in MODEL_DIR.rglob("*")
+        )
+    except OSError:
+        return False
 
 
 def _run_generation(job_id: str, prompt: str, size: str, frame_num: int, image_path: Optional[Path]) -> None:
@@ -50,24 +80,26 @@ def _run_generation(job_id: str, prompt: str, size: str, frame_num: int, image_p
     if image_path:
         command.extend(["--image", str(image_path)])
 
-    with _lock:
-        _jobs[job_id]["status"] = "processing"
-        _jobs[job_id]["progress"] = 5
-
     try:
-        result = subprocess.run(
-            command, cwd=str(WAN_DIR), capture_output=True, text=True, timeout=60 * 60
-        )
-        if result.returncode != 0 or not output_path.exists():
-            message = (result.stderr or result.stdout or "Wan generation failed.")[-4000:]
+        # Keep only one inference process active to avoid competing for GPU memory.
+        with _generation_semaphore:
             with _lock:
-                _jobs[job_id].update(status="failed", progress=0, error=message)
-            return
-        with _lock:
-            _jobs[job_id].update(
-                status="completed", progress=100,
-                video_url=f"/outputs/{job_id}.mp4", error=None
+                _jobs[job_id]["status"] = "processing"
+                _jobs[job_id]["progress"] = 5
+
+            result = subprocess.run(
+                command, cwd=str(WAN_DIR), capture_output=True, text=True, timeout=60 * 60
             )
+            if result.returncode != 0 or not output_path.exists() or output_path.stat().st_size == 0:
+                message = (result.stderr or result.stdout or "Wan generation failed.")[-4000:]
+                with _lock:
+                    _jobs[job_id].update(status="failed", progress=0, error=message)
+                return
+            with _lock:
+                _jobs[job_id].update(
+                    status="completed", progress=100,
+                    video_url=f"/outputs/{job_id}.mp4", error=None
+                )
     except subprocess.TimeoutExpired:
         with _lock:
             _jobs[job_id].update(status="failed", progress=0, error="Generation timed out.")
@@ -81,10 +113,17 @@ def _run_generation(job_id: str, prompt: str, size: str, frame_num: int, image_p
 
 @app.get("/health")
 def health():
+    gpu = _gpu_details()
+    model_files_present = _model_files_present()
+    code_ready = (WAN_DIR / "generate.py").is_file()
+    model_ready = code_ready and model_files_present
+    ready = gpu["available"] and model_ready
     return {
-        "status": "ok",
-        "model_ready": (WAN_DIR / "generate.py").exists() and MODEL_DIR.exists(),
-        "gpu_available": shutil.which("nvidia-smi") is not None,
+        "status": "ready" if ready else "not_ready",
+        "model_ready": model_ready,
+        "model_files_present": model_files_present,
+        "gpu_available": gpu["available"],
+        "gpu_name": gpu["name"],
         "model": "Wan-AI/Wan2.2-TI2V-5B",
     }
 
@@ -109,8 +148,7 @@ async def create_generation(
     if resolution != "720p":
         raise HTTPException(status_code=400, detail="This worker currently supports 720p only.")
 
-    # Wan requires frame_num = 4n + 1. At 24 fps, duration seconds
-    # maps to 24 * duration + 1 frames (25, 49, 73, 97, or 121).
+    # Wan requires frame_num = 4n + 1. At 24 fps, this gives 25, 49, 73, 97, or 121 frames.
     frame_num = duration_seconds * 24 + 1
     size = "1280*704" if aspect_ratio == "16:9" else "704*1280"
 
@@ -155,6 +193,6 @@ def get_output(filename: str):
     if Path(filename).name != filename or not filename.endswith(".mp4"):
         raise HTTPException(status_code=400, detail="Invalid output filename.")
     path = OUTPUT_DIR / filename
-    if not path.exists():
+    if not path.is_file():
         raise HTTPException(status_code=404, detail="Video not found.")
     return FileResponse(path, media_type="video/mp4", filename=filename)
