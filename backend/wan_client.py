@@ -102,10 +102,14 @@ class WanClient:
             progress = max(0, min(100, int(progress)))
         except (TypeError, ValueError):
             progress = 0
+        video_url = payload.get("video_url") or payload.get("output_url")
+        if isinstance(video_url, str) and video_url.startswith("/"):
+            video_url = f"{settings.wan_api_url.rstrip(chr(47))}{video_url}"
+
         return {
             "status": status,
             "progress": progress,
-            "video_url": payload.get("video_url") or payload.get("output_url"),
+            "video_url": video_url,
             "error": payload.get("error"),
         }
 
