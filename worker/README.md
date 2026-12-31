@@ -1,0 +1,35 @@
+# VisionEdit Wan 2.2 Worker
+
+This is the remote GPU service expected by the VisionEdit backend.
+
+## Requirements
+
+- NVIDIA GPU with at least 24 GB VRAM for the official single-GPU 720p TI2V-5B workflow.
+- Persistent storage for model weights and generated videos.
+- A private `WAN_API_KEY` environment secret.
+- Wan 2.2 model weights downloaded to `/models/Wan2.2-TI2V-5B`.
+
+## Runtime configuration
+
+Set these environment variables in the worker host:
+
+- `WAN_API_KEY`: required bearer token shared with VisionEdit as `WAN_API_KEY`.
+- `MODEL_DIR`: model directory (default shown above).
+- `OUTPUT_DIR`: persistent output directory.
+- `MAX_UPLOAD_MB`: optional image upload limit.
+
+The worker exposes `GET /health`, `POST /v1/generations`, `GET /v1/generations/{id}`, and `GET /outputs/{filename}`.
+
+## Current MVP limits
+
+- 720p only.
+- 16:9 and 9:16 only.
+- Up to 5 seconds per generation.
+- One worker process and in-memory job tracking; restart clears job state.
+- Progress is queued/processing/completed/failed; detailed step progress is not yet reported.
+
+The official Wan 2.2 TI2V-5B command uses `--task ti2v-5B`, `--offload_model True`, `--convert_model_dtype`, and `--t5_cpu`. Frame count must be 4n+1. Check the upstream Wan 2.2 README before changing inference flags.
+
+## Important
+
+Do not deploy this worker on paid hardware until the owner has reviewed the price and explicitly approved it. The Docker image is a deployment scaffold, not proof that a specific host's GPU, storage, or CUDA environment is compatible.
