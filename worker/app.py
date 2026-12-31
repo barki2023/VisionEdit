@@ -11,15 +11,16 @@ from fastapi.responses import FileResponse
 
 WAN_DIR = Path(os.getenv("WAN_DIR", "/opt/Wan2.2"))
 MODEL_DIR = Path(os.getenv("MODEL_DIR", "/models/Wan2.2-TI2V-5B"))
-OUTPUT_DIR = Path(os.getenv("OUTPUT_DIR", "/data/outputs"))
-INPUT_DIR = Path(os.getenv("INPUT_DIR", "/data/inputs"))
+LOCAL_DATA_DIR = Path(__file__).resolve().parent / "worker_data"
+OUTPUT_DIR = Path(os.getenv("OUTPUT_DIR", str(LOCAL_DATA_DIR / "outputs")))
+INPUT_DIR = Path(os.getenv("INPUT_DIR", str(LOCAL_DATA_DIR / "inputs")))
 API_KEY = os.getenv("WAN_API_KEY", "")
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "20"))
 
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 INPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-app = FastAPI(title="VisionEdit Wan Worker", version="0.2.1")
+app = FastAPI(title="VisionEdit Wan Worker", version="0.2.2")
 _jobs: dict[str, dict] = {}
 _lock = threading.Lock()
 _generation_semaphore = threading.Semaphore(1)
@@ -89,7 +90,6 @@ def _run_generation(job_id: str, prompt: str, size: str, frame_num: int, image_p
         command.extend(["--image", str(image_path)])
 
     try:
-        # Keep only one inference process active to avoid competing for GPU memory.
         with _generation_semaphore:
             with _lock:
                 _jobs[job_id]["status"] = "processing"
@@ -156,7 +156,6 @@ async def create_generation(
     if resolution != "720p":
         raise HTTPException(status_code=400, detail="This worker currently supports 720p only.")
 
-    # Wan requires frame_num = 4n + 1. At 24 fps, this gives 25, 49, 73, 97, or 121 frames.
     frame_num = duration_seconds * 24 + 1
     size = "1280*704" if aspect_ratio == "16:9" else "704*1280"
 
