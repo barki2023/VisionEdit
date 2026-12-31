@@ -1,0 +1,159 @@
+const form = document.querySelector("#generation-form");
+const promptInput = document.querySelector("#prompt");
+const charCount = document.querySelector("#char-count");
+const modeButtons = [...document.querySelectorAll(".mode")];
+const uploadPanel = document.querySelector("#image-upload");
+const imageInput = document.querySelector("#image-file");
+const imagePreview = document.querySelector("#image-preview");
+const previewImage = document.querySelector("#preview-img");
+const message = document.querySelector("#form-message");
+const generateButton = document.querySelector("#generate");
+const jobsContainer = document.querySelector("#jobs");
+const connection = document.querySelector("#connection");
+let mode = "text-to-video";
+let selectedImage = null;
+let polling = new Set();
+
+promptInput.addEventListener("input", () => {
+  charCount.textContent = `${promptInput.value.length} / 2000`;
+});
+
+modeButtons.forEach(button => button.addEventListener("click", () => {
+  mode = button.dataset.mode;
+  modeButtons.forEach(item => item.classList.toggle("active", item === button));
+  uploadPanel.classList.toggle("hidden", mode !== "image-to-video");
+  message.textContent = "";
+}));
+
+imageInput.addEventListener("change", () => {
+  const file = imageInput.files?.[0];
+  if (!file) return;
+  if (file.size > 20 * 1024 * 1024) {
+    message.textContent = "That image is larger than 20 MB.";
+    imageInput.value = "";
+    return;
+  }
+  selectedImage = file;
+  previewImage.src = URL.createObjectURL(file);
+  imagePreview.classList.remove("hidden");
+});
+document.querySelector("#remove-image").addEventListener("click", () => {
+  selectedImage = null;
+  imageInput.value = "";
+  imagePreview.classList.add("hidden");
+  previewImage.removeAttribute("src");
+});
+
+async function api(path, options = {}) {
+  const response = await fetch(path, options);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || "Something went wrong.");
+  return data;
+}
+
+async function checkHealth() {
+  try {
+    const health = await api("/api/health");
+    connection.classList.toggle("online", health.gpu_connected);
+    connection.innerHTML = health.gpu_connected
+      ? "<i></i> GPU connected"
+      : "<i></i> GPU not connected";
+  } catch {
+    connection.classList.remove("online");
+    connection.innerHTML = "<i></i> API unavailable";
+  }
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+
+function renderJob(job) {
+  const status = job.status || "queued";
+  const progress = Number(job.progress || 0);
+  const card = document.createElement("article");
+  card.className = "job-card";
+  card.innerHTML = `
+    <div class="job-top"><div class="job-prompt">${escapeHtml(job.prompt)}</div><span class="job-status">${escapeHtml(status)}</span></div>
+    <div class="progress"><span style="width:${progress}%"></span></div>
+    <div class="job-meta"><span>${escapeHtml(job.mode)}</span><span>${progress}%</span></div>
+    ${job.video_url ? `<a class="video-link" href="${escapeHtml(job.video_url)}" target="_blank" rel="noopener">↗ Open generated video</a>` : ""}
+    ${job.error ? `<div class="job-error">${escapeHtml(job.error)}</div>` : ""}
+  `;
+  return card;
+}
+
+async function loadJobs() {
+  try {
+    const data = await api("/api/generations");
+    jobsContainer.replaceChildren();
+    if (!data.items.length) {
+      jobsContainer.innerHTML = '<div class="empty-state"><div class="empty-orbit">✦</div><strong>Your next idea starts here.</strong><span>Generated videos will appear in this workspace.</span></div>';
+      return;
+    }
+    data.items.forEach(job => jobsContainer.appendChild(renderJob(job)));
+    data.items.filter(job => !["completed", "failed"].includes(job.status)).forEach(job => pollJob(job.id));
+  } catch (error) {
+    message.textContent = error.message;
+  }
+}
+
+async function pollJob(id) {
+  if (polling.has(id)) return;
+  polling.add(id);
+  try {
+    let finished = false;
+    while (!finished) {
+      await new Promise(resolve => setTimeout(resolve, 4000));
+      const job = await api(`/api/generations/${encodeURIComponent(id)}`);
+      const card = renderJob(job);
+      const existing = jobsContainer.querySelector(`[data-job-id="${CSS.escape(id)}"]`);
+      card.dataset.jobId = id;
+      if (existing) existing.replaceWith(card);
+      else jobsContainer.prepend(card);
+      finished = ["completed", "failed"].includes(job.status);
+    }
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    polling.delete(id);
+  }
+}
+
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  message.textContent = "";
+  if (mode === "image-to-video" && !selectedImage) {
+    message.textContent = "Choose an image first.";
+    return;
+  }
+  generateButton.disabled = true;
+  generateButton.textContent = "Submitting generation…";
+  const body = new FormData();
+  body.append("prompt", promptInput.value.trim());
+  body.append("mode", mode);
+  body.append("aspect_ratio", document.querySelector("#aspect").value);
+  body.append("resolution", document.querySelector("#resolution").value);
+  body.append("duration_seconds", document.querySelector("#duration").value);
+  if (selectedImage) body.append("image", selectedImage);
+  try {
+    const result = await api("/api/generations", { method: "POST", body });
+    message.textContent = "Generation submitted to the GPU worker.";
+    promptInput.value = "";
+    charCount.textContent = "0 / 2000";
+    await loadJobs();
+    pollJob(result.id);
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    generateButton.disabled = false;
+    generateButton.innerHTML = '<span>✦</span> Generate video <span class="button-arrow">↗</span>';
+    checkHealth();
+  }
+});
+
+document.querySelector("#refresh").addEventListener("click", loadJobs);
+checkHealth();
+loadJobs();
