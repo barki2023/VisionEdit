@@ -109,9 +109,9 @@ async def create_generation(
     if resolution != "720p":
         raise HTTPException(status_code=400, detail="This worker currently supports 720p only.")
 
-    # Wan requires frame_num = 4n + 1. At 24 fps, 5 seconds is 121 frames.
-    frame_num = ((duration_seconds * 24 - 1) // 4) * 4 + 1
-    frame_num = max(25, frame_num)
+    # Wan requires frame_num = 4n + 1. At 24 fps, duration seconds
+    # maps to 24 * duration + 1 frames (25, 49, 73, 97, or 121).
+    frame_num = duration_seconds * 24 + 1
     size = "1280*704" if aspect_ratio == "16:9" else "704*1280"
 
     image_path = None
