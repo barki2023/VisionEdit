@@ -11,9 +11,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends git ffmpeg && r
 RUN git clone --depth 1 https://github.com/Wan-Video/Wan2.2.git /opt/Wan2.2
 WORKDIR /opt/Wan2.2
 RUN pip install --no-cache-dir -r requirements.txt
-RUN pip install --no-cache-dir fastapi "uvicorn[standard]" python-multipart
 
 WORKDIR /app
 COPY app.py /app/app.py
+COPY download_model.py /app/download_model.py
+COPY requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir -r /app/requirements.txt
+
+RUN mkdir -p /models /data/outputs /data/inputs
 EXPOSE 7860
 CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "7860"]
