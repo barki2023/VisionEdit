@@ -33,3 +33,19 @@ The official Wan 2.2 TI2V-5B command uses `--task ti2v-5B`, `--offload_model Tru
 ## Important
 
 Do not deploy this worker on paid hardware until the owner has reviewed the price and explicitly approved it. The Docker image is a deployment scaffold, not proof that a specific host's GPU, storage, or CUDA environment is compatible.
+
+## Download model weights
+
+The Docker image intentionally does not bundle the multi-gigabyte model weights.
+Attach a persistent volume to the worker and mount it at `/models`, then run
+this once inside the worker container:
+
+```bash
+python download_model.py
+```
+
+The repository is public, so a Hugging Face token is not required for this
+download. Keep the volume attached between restarts; otherwise the weights
+must be downloaded again. Check available storage and the host's download
+limits before starting. The download script uses the public
+`Wan-AI/Wan2.2-TI2V-5B` repository by default.
