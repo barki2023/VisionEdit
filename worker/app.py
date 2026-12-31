@@ -19,10 +19,18 @@ MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "20"))
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 INPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-app = FastAPI(title="VisionEdit Wan Worker", version="0.2.0")
+app = FastAPI(title="VisionEdit Wan Worker", version="0.2.1")
 _jobs: dict[str, dict] = {}
 _lock = threading.Lock()
 _generation_semaphore = threading.Semaphore(1)
+
+_REQUIRED_MODEL_FILES = (
+    "diffusion_pytorch_model-00001-of-00003.safetensors",
+    "diffusion_pytorch_model-00002-of-00003.safetensors",
+    "diffusion_pytorch_model-00003-of-00003.safetensors",
+    "Wan2.2_VAE.pth",
+    "models_t5_umt5-xxl-enc-bf16.pth",
+)
 
 
 def _authorized(authorization: Optional[str]) -> None:
@@ -55,9 +63,9 @@ def _model_files_present() -> bool:
     if not MODEL_DIR.is_dir():
         return False
     try:
-        return any(
-            path.is_file() and path.stat().st_size > 0
-            for path in MODEL_DIR.rglob("*")
+        return all(
+            (MODEL_DIR / filename).is_file() and (MODEL_DIR / filename).stat().st_size > 0
+            for filename in _REQUIRED_MODEL_FILES
         )
     except OSError:
         return False
