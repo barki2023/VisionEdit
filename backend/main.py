@@ -25,7 +25,7 @@ class GenerationRequest(BaseModel):
     mode: Literal["text-to-video", "image-to-video"] = "text-to-video"
     aspect_ratio: Literal["16:9", "9:16", "1:1"] = "16:9"
     resolution: Literal["480p", "720p"] = "720p"
-    duration_seconds: int = Field(default=5, ge=1, le=10)
+    duration_seconds: int = Field(default=5, ge=1, le=5)
 
 
 def _job_dict(row):
@@ -57,9 +57,9 @@ def public_config():
         "model": "Wan-AI/Wan2.2-TI2V-5B",
         "gpu_connected": settings.wan_configured,
         "supported_modes": ["text-to-video", "image-to-video"],
-        "resolutions": ["480p", "720p"],
-        "aspect_ratios": ["16:9", "9:16", "1:1"],
-        "max_duration_seconds": 10,
+        "resolutions": ["720p"],
+        "aspect_ratios": ["16:9", "9:16"],
+        "max_duration_seconds": 5,
     }
 
 
@@ -67,9 +67,9 @@ def public_config():
 async def create_generation(
     prompt: str = Form(..., min_length=3, max_length=2000),
     mode: Literal["text-to-video", "image-to-video"] = Form("text-to-video"),
-    aspect_ratio: Literal["16:9", "9:16", "1:1"] = Form("16:9"),
-    resolution: Literal["480p", "720p"] = Form("720p"),
-    duration_seconds: int = Form(5, ge=1, le=10),
+    aspect_ratio: Literal["16:9", "9:16"] = Form("16:9"),
+    resolution: Literal["720p"] = Form("720p"),
+    duration_seconds: int = Form(5, ge=1, le=5),
     image: UploadFile | None = File(None),
 ):
     if mode == "image-to-video" and image is None:
