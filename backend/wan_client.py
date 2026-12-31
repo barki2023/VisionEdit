@@ -1,0 +1,113 @@
+from typing import Any
+
+import httpx
+
+from backend.config import settings
+
+
+class WanServiceError(Exception):
+    pass
+
+
+class WanClient:
+    """HTTP adapter for a remote Wan2.2 worker.
+
+    Worker contract:
+      POST /v1/generations (multipart form)
+      GET  /v1/generations/{generation_id}
+
+    The worker runs Wan2.2-TI2V-5B on a GPU machine. VisionEdit itself
+    does not download or execute the model inside Codespaces.
+    """
+
+    def _headers(self) -> dict[str, str]:
+        headers = {"Accept": "application/json"}
+        if settings.wan_api_key:
+            headers["Authorization"] = f"Bearer {settings.wan_api_key}"
+        return headers
+
+    async def create_generation(
+        self,
+        *,
+        prompt: str,
+        mode: str,
+        aspect_ratio: str,
+        resolution: str,
+        duration_seconds: int,
+        image_name: str | None = None,
+        image_bytes: bytes | None = None,
+        image_content_type: str | None = None,
+    ) -> dict[str, Any]:
+        if not settings.wan_configured:
+            raise WanServiceError(
+                "The Wan GPU worker is not connected yet. Configure WAN_API_URL "
+                "after deploying the remote worker."
+            )
+
+        data = {
+            "prompt": prompt,
+            "mode": mode,
+            "aspect_ratio": aspect_ratio,
+            "resolution": resolution,
+            "duration_seconds": str(duration_seconds),
+        }
+        files = None
+        if image_bytes is not None:
+            files = {
+                "image": (
+                    image_name or "input.png",
+                    image_bytes,
+                    image_content_type or "application/octet-stream",
+                )
+            }
+
+        try:
+            async with httpx.AsyncClient(timeout=settings.wan_request_timeout) as client:
+                response = await client.post(
+                    f"{settings.wan_api_url}/v1/generations",
+                    data=data,
+                    files=files,
+                    headers=self._headers(),
+                )
+                response.raise_for_status()
+                payload = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise WanServiceError(f"Could not start generation: {exc}") from exc
+
+        remote_id = payload.get("id") or payload.get("generation_id")
+        if not remote_id:
+            raise WanServiceError("The GPU worker response did not include a generation ID.")
+        return {"id": str(remote_id), "status": payload.get("status", "queued")}
+
+    async def get_generation(self, remote_id: str) -> dict[str, Any]:
+        if not settings.wan_configured:
+            raise WanServiceError("The Wan GPU worker is not configured.")
+
+        try:
+            async with httpx.AsyncClient(timeout=30) as client:
+                response = await client.get(
+                    f"{settings.wan_api_url}/v1/generations/{remote_id}",
+                    headers=self._headers(),
+                )
+                response.raise_for_status()
+                payload = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise WanServiceError(f"Could not retrieve generation status: {exc}") from exc
+
+        status = str(payload.get("status", "processing")).lower()
+        if status not in {"queued", "processing", "completed", "failed"}:
+            status = "processing"
+        progress = payload.get("progress", 0)
+        try:
+            progress = max(0, min(100, int(progress)))
+        except (TypeError, ValueError):
+            progress = 0
+        return {
+            "status": status,
+            "progress": progress,
+            "video_url": payload.get("video_url") or payload.get("output_url"),
+            "error": payload.get("error"),
+        }
+
+
+wan_client = WanClient()
