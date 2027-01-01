@@ -10,6 +10,9 @@ const message = document.querySelector("#form-message");
 const generateButton = document.querySelector("#generate");
 const jobsContainer = document.querySelector("#jobs");
 const connection = document.querySelector("#connection");
+const modelProfile = document.querySelector("#model-profile");
+const resolutionSelect = document.querySelector("#resolution");
+const engineTag = document.querySelector("#engine-tag");
 let mode = "text-to-video";
 let selectedImage = null;
 let polling = new Set();
@@ -18,7 +21,33 @@ promptInput.addEventListener("input", () => {
   charCount.textContent = `${promptInput.value.length} / 2000`;
 });
 
+function updateModelControls() {
+  const lite = modelProfile.value === "lite";
+  if (lite && mode === "image-to-video") {
+    mode = "text-to-video";
+    modeButtons.forEach(item => item.classList.toggle("active", item.dataset.mode === mode));
+  }
+  const imageModeButton = modeButtons.find(item => item.dataset.mode === "image-to-video");
+  imageModeButton.disabled = lite;
+  uploadPanel.classList.toggle("hidden", mode !== "image-to-video");
+  resolutionSelect.innerHTML = lite ? '<option value="480p">480p</option>' : '<option value="720p">720p</option>';
+  engineTag.textContent = lite ? "WAN-AI / T2V-1.3B" : "WAN-AI / TI2V-5B";
+  if (lite) {
+    selectedImage = null;
+    imageInput.value = "";
+    imagePreview.classList.add("hidden");
+    previewImage.removeAttribute("src");
+  }
+}
+modelProfile.addEventListener("change", () => {
+  updateModelControls();
+  message.textContent = modelProfile.value === "lite"
+    ? "Lite uses text-to-video at 480p. Image-to-video is unavailable in this profile."
+    : "High Quality supports text-to-video and image-to-video at 720p.";
+});
+
 modeButtons.forEach(button => button.addEventListener("click", () => {
+  if (modelProfile.value === "lite" && button.dataset.mode === "image-to-video") return;
   mode = button.dataset.mode;
   modeButtons.forEach(item => item.classList.toggle("active", item === button));
   uploadPanel.classList.toggle("hidden", mode !== "image-to-video");
@@ -133,6 +162,7 @@ form.addEventListener("submit", async event => {
   generateButton.textContent = "Submitting generation…";
   const body = new FormData();
   body.append("prompt", promptInput.value.trim());
+  body.append("model_profile", modelProfile.value);
   body.append("mode", mode);
   body.append("aspect_ratio", document.querySelector("#aspect").value);
   body.append("resolution", document.querySelector("#resolution").value);
@@ -155,5 +185,6 @@ form.addEventListener("submit", async event => {
 });
 
 document.querySelector("#refresh").addEventListener("click", loadJobs);
+updateModelControls();
 checkHealth();
 loadJobs();
