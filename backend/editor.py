@@ -93,7 +93,7 @@ async def export_timeline(
             normalized.append(target)
 
         concat_file = job_dir / "concat.txt"
-        concat_file.write_text("".join(f"file '{p.as_posix()}'\\n" for p in normalized), encoding="utf-8")
+        concat_file.write_text("".join(f"file '{p.as_posix()}'\n" for p in normalized), encoding="utf-8")
         assembled = job_dir / "assembled.mp4"
         _run([ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file), "-c", "copy", str(assembled)],
              "Could not assemble the timeline.")
@@ -131,7 +131,7 @@ async def export_timeline(
 
 @router.get("/exports/{filename}")
 def get_export(filename: str):
-    if not filename.startswith("visionedit_") or not filename.endswith(".mp4") or "/" in filename or "\\\\" in filename:
+    if not filename.startswith("visionedit_") or not filename.endswith(".mp4") or Path(filename).name != filename:
         raise HTTPException(status_code=404, detail="Export not found.")
     path = EXPORT_DIR / filename
     if not path.is_file():
