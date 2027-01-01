@@ -19,13 +19,13 @@ RUN git clone --depth 1 https://github.com/Wan-Video/Wan2.2.git /opt/Wan2.2 \
     && git clone --depth 1 https://github.com/Wan-Video/Wan2.1.git /opt/Wan2.1
 
 WORKDIR /opt/Wan2.2
-RUN grep -v -E "^flash_attn([<=>].*)?$" requirements.txt > /tmp/wan-requirements.txt \
+RUN grep -v -E "^(torch|torchvision|torchaudio|flash_attn)([<=>].*)?$" requirements.txt > /tmp/wan-requirements.txt \
     && pip install --no-cache-dir -r /tmp/wan-requirements.txt \
     && pip install --no-cache-dir packaging ninja \
     && pip install --no-cache-dir --no-build-isolation flash-attn
 
 WORKDIR /opt/Wan2.1
-RUN grep -v -E "^flash_attn([<=>].*)?$" requirements.txt > /tmp/wan21-requirements.txt \
+RUN grep -v -E "^(torch|torchvision|torchaudio|flash_attn)([<=>].*)?$" requirements.txt > /tmp/wan21-requirements.txt \
     && pip install --no-cache-dir -r /tmp/wan21-requirements.txt
 
 WORKDIR /app
