@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#08090d">
-  <title>VisionEdit — AI Video Studio</title>
+  <title>VisionEdit — AI Video Generator</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -18,12 +18,12 @@
   </header>
   <main class="shell">
     <section class="intro">
-      <div class="eyebrow"><span></span> YOUR CREATIVE ENGINE</div>
+      <div class="eyebrow"><span></span> AI VIDEO GENERATOR</div>
       <h1>Make your ideas<br><em>move.</em></h1>
       <p class="intro-copy">Turn a thought or a single image into a cinematic video.</p>
     </section>
     <section class="studio">
-      <div class="studio-head"><div><span class="section-kicker">CREATE</span><h2>New generation</h2></div><span class="engine-tag" id="engine-tag">WAN-AI / TI2V-5B</span></div>
+      <div class="studio-head"><div><span class="section-kicker">CREATE</span><h2>Create a video</h2></div><span class="engine-tag" id="engine-tag">WAN-AI / TI2V-5B</span></div>
       <div class="mode-switch" role="tablist" aria-label="Generation mode">
         <button class="mode active" data-mode="text-to-video" type="button"><span>✦</span> Text to video</button>
         <button class="mode" data-mode="image-to-video" type="button"><span>▧</span> Image to video</button>
@@ -46,14 +46,6 @@
         <button id="generate" class="generate-button" type="submit"><span>✦</span> Generate video <span class="button-arrow">↗</span></button>
         <p id="form-message" class="form-message" role="status"></p>
       </form>
-    </section>
-    <section class="editor-panel">
-      <div class="results-head"><div><span class="section-kicker">STUDIO EDITOR</span><h2>Timeline editor</h2><p class="intro-copy">Arrange up to 8 clips, trim their in/out points and export one MP4.</p></div></div>
-      <div class="editor-upload"><label for="editor-files">ADD VIDEO CLIPS</label><input id="editor-files" type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska" multiple><span>MP4, MOV, WebM or MKV · up to 8 clips</span></div>
-      <div class="editor-controls"><label>BACKGROUND MUSIC<input id="editor-music" type="file" accept="audio/*"></label><label>MAIN TITLE<input id="editor-title" type="text" maxlength="80" placeholder="Optional main title"></label><label>TITLE POSITION<select id="title-position"><option value="bottom">Bottom</option><option value="top">Top</option><option value="center">Center</option></select></label><label>SUBTITLE<input id="editor-subtitle" type="text" maxlength="120" placeholder="Optional subtitle"></label><label>SUBTITLE POSITION<select id="subtitle-position"><option value="top">Top</option><option value="bottom">Bottom</option><option value="center">Center</option></select></label><label>TITLE SIZE<select id="title-size"><option value="28">Small</option><option value="42" selected>Medium</option><option value="56">Large</option><option value="72">Extra large</option></select></label><label>TITLE COLOUR<select id="title-color"><option value="white">White</option><option value="yellow">Yellow</option><option value="cyan">Cyan</option><option value="pink">Pink</option></select></label><label>SUBTITLE SIZE<select id="subtitle-size"><option value="18">Small</option><option value="24" selected>Medium</option><option value="30">Large</option><option value="36">Extra large</option></select></label><label>SUBTITLE COLOUR<select id="subtitle-color"><option value="white">White</option><option value="yellow">Yellow</option><option value="cyan">Cyan</option><option value="pink">Pink</option></select></label><label>TRANSITIONS<select id="editor-transition"><option value="fade">Fade in/out</option><option value="crossfade">Smooth crossfade</option><option value="none">Hard cuts</option></select></label><label>MUSIC VOLUME<input id="music-volume" type="range" min="0" max="1" step="0.05" value="0.22"></label><label class="editor-check">KEEP ORIGINAL CLIP AUDIO<input id="clip-audio" type="checkbox" checked></label><label>CLIP AUDIO VOLUME<input id="clip-volume" type="range" min="0" max="1" step="0.05" value="1"></label></div><div id="timeline" class="timeline"><div class="timeline-empty">Your timeline is empty. Add video clips to begin editing.</div></div><div class="clip-preview hidden" id="clip-preview-wrap"><div class="clip-preview-head"><strong>CLIP PREVIEW</strong><span id="clip-preview-name"></span></div><div class="preview-stage"><video id="clip-preview" controls playsinline></video><div id="preview-title" class="preview-text preview-title"></div><div id="preview-subtitle" class="preview-text preview-subtitle"></div></div></div>
-      <div class="timeline-footer"><span id="timeline-summary">0 clips · 0 sec selected</span><button id="export-timeline" class="generate-button" type="button" disabled>Export edited video ↗</button></div>
-      <p id="editor-message" class="form-message" role="status"></p>
-      <div id="export-result" class="export-result hidden"></div>
     </section>
     <section class="results">
       <div class="results-head"><div><span class="section-kicker">LIBRARY</span><h2>Generation history</h2><p class="intro-copy">Your saved prompts, job status and generated video previews.</p></div><button id="refresh" class="refresh" type="button">↻ Refresh</button></div>
