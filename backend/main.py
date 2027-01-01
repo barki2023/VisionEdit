@@ -10,9 +10,11 @@ from pydantic import BaseModel, Field
 from backend.config import settings
 from backend.database import database, initialize_database
 from backend.wan_client import WanServiceError, wan_client
+from backend.editor import router as editor_router
 
 
-app = FastAPI(title=settings.app_name, version="0.2.0")
+app = FastAPI(title=settings.app_name, version="0.3.0")
+app.include_router(editor_router)
 
 
 @app.on_event("startup")
@@ -71,6 +73,7 @@ async def public_config():
         "resolutions": ["480p", "720p"],
         "aspect_ratios": ["16:9", "9:16"],
         "max_duration_seconds": 5,
+        "editor_available": True,
     }
 
 
