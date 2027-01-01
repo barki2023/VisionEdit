@@ -19,6 +19,12 @@ const editorTitle = document.querySelector("#editor-title");
 const editorSubtitle = document.querySelector("#editor-subtitle");
 const titlePosition = document.querySelector("#title-position");
 const subtitlePosition = document.querySelector("#subtitle-position");
+const titleSize = document.querySelector("#title-size");
+const titleColor = document.querySelector("#title-color");
+const subtitleSize = document.querySelector("#subtitle-size");
+const subtitleColor = document.querySelector("#subtitle-color");
+const previewTitle = document.querySelector("#preview-title");
+const previewSubtitle = document.querySelector("#preview-subtitle");
 const editorTransition = document.querySelector("#editor-transition");
 const musicVolume = document.querySelector("#music-volume");
 const clipAudio = document.querySelector("#clip-audio");
@@ -35,6 +41,20 @@ const exportResult = document.querySelector("#export-result");
 let mode = "text-to-video";
 let selectedImage = null;
 let editorClips = [];
+function updateTextPreview() {
+  previewTitle.textContent = editorTitle.value.trim();
+  previewSubtitle.textContent = editorSubtitle.value.trim();
+  previewTitle.style.fontSize = (Number(titleSize.value) * 0.55) + "px";
+  previewSubtitle.style.fontSize = (Number(subtitleSize.value) * 0.55) + "px";
+  const colors = { white: "#ffffff", yellow: "#ffe36e", cyan: "#72e8ff", pink: "#ff9acb" };
+  previewTitle.style.color = colors[titleColor.value] || "#ffffff";
+  previewSubtitle.style.color = colors[subtitleColor.value] || "#ffffff";
+  previewTitle.dataset.position = titlePosition.value;
+  previewSubtitle.dataset.position = subtitlePosition.value;
+  previewTitle.classList.toggle("visible", Boolean(previewTitle.textContent));
+  previewSubtitle.classList.toggle("visible", Boolean(previewSubtitle.textContent));
+}
+[editorTitle, editorSubtitle, titleSize, titleColor, subtitleSize, subtitleColor, titlePosition, subtitlePosition].forEach(control => control.addEventListener("input", updateTextPreview));
 const polling = new Set();
 
 promptInput.addEventListener("input", () => { charCount.textContent = `${promptInput.value.length} / 2000`; });
@@ -246,6 +266,10 @@ exportButton.addEventListener("click", async () => {
   body.append("subtitle", editorSubtitle.value.trim());
   body.append("title_position", titlePosition.value);
   body.append("subtitle_position", subtitlePosition.value);
+  body.append("title_size", titleSize.value);
+  body.append("title_color", titleColor.value);
+  body.append("subtitle_size", subtitleSize.value);
+  body.append("subtitle_color", subtitleColor.value);
   body.append("transition", editorTransition.value);
   body.append("music_volume", musicVolume.value);
   body.append("clip_audio", String(clipAudio.checked));
@@ -259,4 +283,4 @@ exportButton.addEventListener("click", async () => {
 });
 
 document.querySelector("#refresh").addEventListener("click", loadJobs);
-updateModelControls(); updateTimeline(); checkHealth(); loadJobs();
+updateModelControls(); updateTimeline(); updateTextPreview(); checkHealth(); loadJobs();
