@@ -32,6 +32,26 @@ def initialize_database() -> None:
             )
             """
         )
+        # Additive migrations keep existing user databases intact.
+        existing = {
+            row["name"]
+            for row in connection.execute("PRAGMA table_info(generations)").fetchall()
+        }
+        migrations = {
+            "model_profile": "TEXT NOT NULL DEFAULT 'high_quality'",
+            "aspect_ratio": "TEXT NOT NULL DEFAULT '16:9'",
+            "resolution": "TEXT NOT NULL DEFAULT '720p'",
+            "duration_seconds": "INTEGER NOT NULL DEFAULT 5",
+            "updated_at": "TEXT",
+        }
+        for column, definition in migrations.items():
+            if column not in existing:
+                connection.execute(
+                    f"ALTER TABLE generations ADD COLUMN {column} {definition}"
+                )
+        connection.execute(
+            "UPDATE generations SET updated_at = COALESCE(updated_at, created_at)"
+        )
 
 
 @contextmanager
