@@ -9,3 +9,16 @@
 .editor-controls .editor-check{flex-direction:row;align-items:center;gap:10px;letter-spacing:.5px}.editor-controls .editor-check input{width:16px;height:16px;accent-color:#a88bff}
 
 .editor-controls label input[type="text"]{min-height:36px}
+
+.clip-row.selected{border-color:#8f76d9;background:#151321}
+.clip-number{border:0;cursor:pointer}
+.clip-number:hover{filter:brightness(1.25)}
+.clip-actions{display:flex;align-items:center;gap:4px}
+.clip-actions button{border:1px solid #343648;background:#171925;color:#c9c3e5;border-radius:5px;min-width:25px;height:26px;cursor:pointer}
+.clip-actions button:disabled{opacity:.25;cursor:not-allowed}
+.clip-actions .remove-clip{background:#28202a;color:#e8a0a0;border:0}
+.clip-preview{margin-top:14px;padding:12px;border:1px solid #292c3a;background:#0b0d14;border-radius:10px}
+.clip-preview-head{display:flex;justify-content:space-between;gap:12px;margin-bottom:10px;font-size:9px;letter-spacing:1px;color:#b9a5ff}
+.clip-preview-head span{color:#85899b;letter-spacing:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.clip-preview video{display:block;width:100%;max-height:360px;background:#050609;border-radius:8px}
+@media(max-width:650px){.clip-row{grid-template-columns:25px minmax(70px,1fr) 68px 68px;gap:6px}.clip-actions{grid-column:2/-1;justify-content:flex-end}.clip-row label{font-size:7px}}
