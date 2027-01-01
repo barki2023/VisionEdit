@@ -13,7 +13,7 @@ A cinematic AI video studio powered by open Wan video models. The web applicatio
 - FFmpeg timeline editor: upload up to 8 clips, trim in/out points, arrange them in order, and export MP4
 - Preserve or mute original clip audio and adjust its volume
 - Add optional background music and adjust its volume
-- Add an optional on-screen title
+- Add a main title and subtitle with independent top, center, or bottom positioning
 - Apply per-clip fade-in/fade-out or use hard cuts
 
 ## Run the application
