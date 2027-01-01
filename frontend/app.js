@@ -18,6 +18,8 @@ const editorMusic = document.querySelector("#editor-music");
 const editorTitle = document.querySelector("#editor-title");
 const editorTransition = document.querySelector("#editor-transition");
 const musicVolume = document.querySelector("#music-volume");
+const clipAudio = document.querySelector("#clip-audio");
+const clipVolume = document.querySelector("#clip-volume");
 const timeline = document.querySelector("#timeline");
 const timelineSummary = document.querySelector("#timeline-summary");
 const exportButton = document.querySelector("#export-timeline");
@@ -201,6 +203,8 @@ exportButton.addEventListener("click", async () => {
   body.append("title", editorTitle.value.trim());
   body.append("transition", editorTransition.value);
   body.append("music_volume", musicVolume.value);
+  body.append("clip_audio", String(clipAudio.checked));
+  body.append("clip_volume", clipVolume.value);
   try {
     const result = await api("/api/editor/export", { method: "POST", body });
     exportResult.innerHTML = `<strong>Your edited video is ready.</strong><video controls src="${escapeHtml(result.video_url)}"></video><a class="video-link" href="${escapeHtml(result.video_url)}" download>↓ Download edited MP4</a>`;
