@@ -38,10 +38,10 @@
           <div id="image-preview" class="image-preview hidden"><img id="preview-img" alt="Selected image"><button id="remove-image" type="button" aria-label="Remove image">×</button></div>
         </div>
         <div class="settings">
-          <div class="setting"><label for="model-profile">MODEL</label><select id="model-profile"><option value="high_quality">High Quality · Wan 2.2 5B</option><option value="lite">Lite · Wan 2.1 1.3B</option></select></div>
+          <div class="setting"><label for="model-profile">MODEL</label><select id="model-profile"><option value="high_quality">High Quality · Wan 2.2 5B</option><option value="lite" selected>Lite · Wan 2.1 1.3B</option></select></div>
           <div class="setting"><label for="aspect">ASPECT RATIO</label><select id="aspect"><option value="16:9">Landscape · 16:9</option><option value="9:16">Portrait · 9:16</option></select></div>
-          <div class="setting"><label for="resolution">RESOLUTION</label><select id="resolution"><option value="720p">720p</option></select></div>
-          <div class="setting"><label for="duration">DURATION</label><select id="duration"><option value="5">5 seconds</option></select></div>
+          <div class="setting"><label for="resolution">RESOLUTION</label><select id="resolution"><option value="480p">480p</option></select></div>
+          <div class="setting"><label for="duration">DURATION</label><select id="duration"><option value="5" selected>5 seconds</option><option value="4">4 seconds</option><option value="3">3 seconds</option><option value="2">2 seconds</option><option value="1">1 second</option></select></div>
         </div>
         <button id="generate" class="generate-button" type="submit"><span>✦</span> Generate video <span class="button-arrow">↗</span></button>
         <p id="form-message" class="form-message" role="status"></p>
