@@ -75,7 +75,7 @@ async def create_generation(
     model_profile: Literal["lite", "high_quality"] = Form("high_quality"),
     mode: Literal["text-to-video", "image-to-video"] = Form("text-to-video"),
     aspect_ratio: Literal["16:9", "9:16"] = Form("16:9"),
-    resolution: Literal["720p"] = Form("720p"),
+    resolution: Literal["480p", "720p"] = Form("720p"),
     duration_seconds: int = Form(5, ge=1, le=5),
     image: UploadFile | None = File(None),
 ):
