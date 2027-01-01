@@ -23,14 +23,18 @@ Use Python 3.10+:
 
 Open port 8000 in the Codespaces Ports panel.
 
-## First free GPU inference test: Kaggle
+## First free GPU inference test: Google Colab
 
-The repository now includes an on-demand Kaggle notebook for the first Wan 2.1 Lite inference test:
+Use the Colab-specific notebook:
 
-- Notebook: [kaggle/visionedit_wan21_lite.ipynb](kaggle/visionedit_wan21_lite.ipynb)
-- Instructions and limits: [kaggle/README.md](kaggle/README.md)
+- [Open the notebook in Colab](https://colab.research.google.com/github/barki2023/VisionEdit/blob/main/colab/visionedit_wan21_lite.ipynb)
+- [Notebook source in GitHub](colab/visionedit_wan21_lite.ipynb)
 
-Kaggle is being used as a temporary notebook GPU, not as a permanent API server. The notebook downloads the public 17.6 GB Wan 2.1 T2V-1.3B checkpoint, runs a short 480p text-to-video test, and saves an MP4 under /kaggle/working/visionedit_outputs/. It does not automatically connect Kaggle to the Codespaces app yet.
+Choose Runtime → Change runtime type → T4 GPU if available, then run the notebook cells from top to bottom. It downloads the public Wan 2.1 T2V-1.3B model (approximately 17.6 GB), tests text-to-video at 480p, and saves an MP4 under /content/visionedit_outputs/.
+
+Colab free GPU access is limited and not guaranteed. Hardware assignment and usage limits vary, sessions are temporary, and Google warns that some content-generation workflows can have their runtimes terminated. This notebook runs model inference in notebook cells; it does not start a public web UI or API server. Read the [official Colab FAQ](https://research.google.com/colaboratory/faq.html).
+
+Kaggle notebook files remain in [kaggle/](kaggle/) as an alternative, but Kaggle GPU access was not selectable in the account/session used for the first attempt.
 
 ## Connect a persistent AI generation worker
 
@@ -53,6 +57,6 @@ See [worker/README.md](worker/README.md) for GPU-worker setup and [docs/MODEL_PR
 
 ## Important status
 
-The web app and worker integration are implemented, but no end-to-end inference has yet been verified. The Kaggle notebook is an unvalidated proof of concept: model download, GPU compatibility, and real inference still need to be tested in a Kaggle session. Do not treat the product as production-ready until that test succeeds.
+The web app and worker integration are implemented, but no end-to-end inference has yet been verified. The Colab notebook is an unvalidated proof of concept: model download, GPU compatibility and real inference still need to be tested in a live session. Do not treat the product as production-ready until that test succeeds.
 
 Codespaces is the development environment, not the GPU inference host. Do not enable paid GPU billing without the account owner's/guardian's approval.
