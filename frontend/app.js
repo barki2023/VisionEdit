@@ -51,6 +51,12 @@ modeButtons.forEach(button => button.addEventListener("click", () => {
   mode = button.dataset.mode;
   modeButtons.forEach(item => item.classList.toggle("active", item === button));
   uploadPanel.classList.toggle("hidden", mode !== "image-to-video");
+  if (mode === "text-to-video") {
+    selectedImage = null;
+    imageInput.value = "";
+    imagePreview.classList.add("hidden");
+    previewImage.removeAttribute("src");
+  }
   message.textContent = "";
 }));
 
