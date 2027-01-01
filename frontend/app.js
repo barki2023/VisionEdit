@@ -192,6 +192,7 @@ timeline.addEventListener("change", event => {
   if (!clip || !Number.isFinite(value)) return;
   if (input.dataset.trim === "start") clip.start = Math.max(0, Math.min(value, clip.end - 0.1));
   else clip.end = Math.max(clip.start + 0.1, Math.min(value, clip.duration));
+  if (Number(input.dataset.index) === selectedClipIndex) clipPreview.currentTime = clip.start;
   updateTimeline();
 });
 timeline.addEventListener("click", event => {
