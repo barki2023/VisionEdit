@@ -58,6 +58,7 @@ class WanClient:
         self,
         *,
         prompt: str,
+        model_profile: str,
         mode: str,
         aspect_ratio: str,
         resolution: str,
@@ -74,6 +75,7 @@ class WanClient:
 
         data = {
             "prompt": prompt,
+            "model_profile": model_profile,
             "mode": mode,
             "aspect_ratio": aspect_ratio,
             "resolution": resolution,
