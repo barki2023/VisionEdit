@@ -22,3 +22,5 @@
 .clip-preview-head span{color:#85899b;letter-spacing:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .clip-preview video{display:block;width:100%;max-height:360px;background:#050609;border-radius:8px}
 @media(max-width:650px){.clip-row{grid-template-columns:25px minmax(70px,1fr) 68px 68px;gap:6px}.clip-actions{grid-column:2/-1;justify-content:flex-end}.clip-row label{font-size:7px}}
+
+.preview-stage{position:relative;overflow:hidden;border-radius:8px;background:#050609}.preview-stage video{display:block;width:100%;max-height:360px;object-fit:contain}.preview-text{display:none;position:absolute;left:5%;right:5%;text-align:center;font-weight:800;line-height:1.15;text-shadow:0 2px 5px #000,0 0 12px #000;padding:5px 8px;overflow-wrap:anywhere;pointer-events:none}.preview-text.visible{display:block}.preview-text[data-position="top"]{top:10%}.preview-text[data-position="center"]{top:50%;transform:translateY(-50%)}.preview-text[data-position="bottom"]{bottom:12%}
