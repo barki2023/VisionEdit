@@ -55,6 +55,10 @@ async def export_timeline(
     subtitle: str = Form(""),
     title_position: str = Form("bottom"),
     subtitle_position: str = Form("top"),
+    title_size: int = Form(42, ge=28, le=72),
+    title_color: str = Form("white"),
+    subtitle_size: int = Form(24, ge=18, le=36),
+    subtitle_color: str = Form("white"),
     transition: str = Form("fade"),
     music_volume: float = Form(0.22, ge=0, le=1),
     clip_audio: bool = Form(True),
@@ -71,6 +75,9 @@ async def export_timeline(
     positions = {"top": "h*0.10", "center": "(h-text_h)/2", "bottom": "h*0.78"}
     if title_position not in positions or subtitle_position not in positions:
         raise HTTPException(status_code=400, detail="Invalid text position.")
+    allowed_colors = {"white", "yellow", "cyan", "pink"}
+    if title_color not in allowed_colors or subtitle_color not in allowed_colors:
+        raise HTTPException(status_code=400, detail="Invalid text colour.")
     try:
         trim_data = json.loads(trims)
         if not isinstance(trim_data, list) or len(trim_data) != len(clips):
@@ -174,13 +181,13 @@ async def export_timeline(
             title_file = job_dir / "title.txt"
             title_file.write_text(title, encoding="utf-8")
             text_filters.append(
-                f"drawtext=fontfile={font}:textfile={title_file}:fontcolor=white:fontsize=42:borderw=2:bordercolor=black@0.8:box=1:boxcolor=black@0.35:boxborderw=16:x=(w-text_w)/2:y={positions[title_position]}"
+                f"drawtext=fontfile={font}:textfile={title_file}:fontcolor={title_color}:fontsize={title_size}:borderw=2:bordercolor=black@0.8:box=1:boxcolor=black@0.35:boxborderw=16:x=(w-text_w)/2:y={positions[title_position]}"
             )
         if subtitle:
             subtitle_file = job_dir / "subtitle.txt"
             subtitle_file.write_text(subtitle, encoding="utf-8")
             text_filters.append(
-                f"drawtext=fontfile={font}:textfile={subtitle_file}:fontcolor=white:fontsize=28:borderw=2:bordercolor=black@0.8:box=1:boxcolor=black@0.30:boxborderw=12:x=(w-text_w)/2:y={positions[subtitle_position]}"
+                f"drawtext=fontfile={font}:textfile={subtitle_file}:fontcolor={subtitle_color}:fontsize={subtitle_size}:borderw=2:bordercolor=black@0.8:box=1:boxcolor=black@0.30:boxborderw=12:x=(w-text_w)/2:y={positions[subtitle_position]}"
             )
         if text_filters:
             command += ["-vf", ",".join(text_filters)]
