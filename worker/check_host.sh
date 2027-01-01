@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+MODEL_PROFILE="${MODEL_PROFILE:-high_quality}"
 MIN_VRAM_MIB=24576
+if [[ "$MODEL_PROFILE" == "lite" ]]; then MIN_VRAM_MIB=8387; fi
 MIN_DISK_GIB=50
 
 echo "VisionEdit Wan 2.2 host preflight"
