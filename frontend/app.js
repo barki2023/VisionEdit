@@ -25,6 +25,10 @@ const clipAudio = document.querySelector("#clip-audio");
 const clipVolume = document.querySelector("#clip-volume");
 const timeline = document.querySelector("#timeline");
 const timelineSummary = document.querySelector("#timeline-summary");
+const clipPreviewWrap = document.querySelector("#clip-preview-wrap");
+const clipPreview = document.querySelector("#clip-preview");
+const clipPreviewName = document.querySelector("#clip-preview-name");
+let selectedClipIndex = -1;
 const exportButton = document.querySelector("#export-timeline");
 const editorMessage = document.querySelector("#editor-message");
 const exportResult = document.querySelector("#export-result");
@@ -159,7 +163,7 @@ function updateTimeline() {
   editorClips.forEach((clip, index) => {
     const duration = Math.max(0, clip.end - clip.start); total += duration;
     const row = document.createElement("div"); row.className = "clip-row";
-    row.innerHTML = `<div class="clip-number">${index + 1}</div><div class="clip-info"><strong>${escapeHtml(clip.file.name)}</strong><span>${clip.duration.toFixed(1)} sec original</span></div><label>IN <input type="number" min="0" max="${clip.duration.toFixed(2)}" step="0.1" value="${clip.start.toFixed(1)}" data-trim="start" data-index="${index}"></label><label>OUT <input type="number" min="0.1" max="${clip.duration.toFixed(2)}" step="0.1" value="${clip.end.toFixed(1)}" data-trim="end" data-index="${index}"></label><span class="clip-length">${duration.toFixed(1)}s</span><button type="button" class="remove-clip" data-remove-clip="${index}" aria-label="Remove clip">×</button>`;
+    row.classList.toggle("selected", index === selectedClipIndex);\n    row.innerHTML = `<button type="button" class="clip-number" data-preview-clip="${index}" aria-label="Preview clip ${index + 1}">${index + 1}</button><div class="clip-info"><strong>${escapeHtml(clip.file.name)}</strong><span>${clip.duration.toFixed(1)} sec original</span></div><label>IN <input type="number" min="0" max="${clip.duration.toFixed(2)}" step="0.1" value="${clip.start.toFixed(1)}" data-trim="start" data-index="${index}"></label><label>OUT <input type="number" min="0.1" max="${clip.duration.toFixed(2)}" step="0.1" value="${clip.end.toFixed(1)}" data-trim="end" data-index="${index}"></label><span class="clip-length">${duration.toFixed(1)}s</span><div class="clip-actions"><button type="button" data-move-clip="${index}" data-direction="-1" ${index === 0 ? "disabled" : ""} aria-label="Move clip earlier">↑</button><button type="button" data-move-clip="${index}" data-direction="1" ${index === editorClips.length - 1 ? "disabled" : ""} aria-label="Move clip later">↓</button><button type="button" class="remove-clip" data-remove-clip="${index}" aria-label="Remove clip">×</button></div>`;
     timeline.appendChild(row);
   });
   timelineSummary.textContent = `${editorClips.length} clip${editorClips.length === 1 ? "" : "s"} · ${total.toFixed(1)} sec selected`;
@@ -190,9 +194,42 @@ timeline.addEventListener("change", event => {
   updateTimeline();
 });
 timeline.addEventListener("click", event => {
-  const button = event.target.closest("[data-remove-clip]"); if (!button) return;
-  const [removed] = editorClips.splice(Number(button.dataset.removeClip), 1);
+  const previewButton = event.target.closest("[data-preview-clip]");
+  if (previewButton) {
+    selectedClipIndex = Number(previewButton.dataset.previewClip);
+    const clip = editorClips[selectedClipIndex];
+    if (clip) {
+      clipPreview.src = clip.url;
+      clipPreview.currentTime = clip.start;
+      clipPreviewName.textContent = clip.file.name;
+      clipPreviewWrap.classList.remove("hidden");
+      updateTimeline();
+    }
+    return;
+  }
+  const moveButton = event.target.closest("[data-move-clip]");
+  if (moveButton) {
+    const index = Number(moveButton.dataset.moveClip);
+    const target = index + Number(moveButton.dataset.direction);
+    if (target >= 0 && target < editorClips.length) {
+      [editorClips[index], editorClips[target]] = [editorClips[target], editorClips[index]];
+      if (selectedClipIndex === index) selectedClipIndex = target;
+      else if (selectedClipIndex === target) selectedClipIndex = index;
+      updateTimeline();
+    }
+    return;
+  }
+  const button = event.target.closest("[data-remove-clip]");
+  if (!button) return;
+  const index = Number(button.dataset.removeClip);
+  const [removed] = editorClips.splice(index, 1);
   if (removed) URL.revokeObjectURL(removed.url);
+  if (selectedClipIndex === index) {
+    selectedClipIndex = -1;
+    clipPreview.pause();
+    clipPreview.removeAttribute("src");
+    clipPreviewWrap.classList.add("hidden");
+  } else if (selectedClipIndex > index) selectedClipIndex -= 1;
   updateTimeline();
 });
 exportButton.addEventListener("click", async () => {
