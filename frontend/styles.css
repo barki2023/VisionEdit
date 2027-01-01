@@ -7,3 +7,5 @@
 @media(max-width:650px){.editor-controls{grid-template-columns:1fr 1fr}}
 
 .editor-controls .editor-check{flex-direction:row;align-items:center;gap:10px;letter-spacing:.5px}.editor-controls .editor-check input{width:16px;height:16px;accent-color:#a88bff}
+
+.editor-controls label input[type="text"]{min-height:36px}
