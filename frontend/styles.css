@@ -5,3 +5,5 @@
 .editor-controls input,.editor-controls select{width:100%;min-width:0;background:#11131b;border:1px solid #303344;border-radius:6px;padding:9px;color:#eee;font:11px "DM Sans";letter-spacing:0}
 .editor-controls input[type=range]{padding:8px 0;accent-color:#a88bff}
 @media(max-width:650px){.editor-controls{grid-template-columns:1fr 1fr}}
+
+.editor-controls .editor-check{flex-direction:row;align-items:center;gap:10px;letter-spacing:.5px}.editor-controls .editor-check input{width:16px;height:16px;accent-color:#a88bff}
