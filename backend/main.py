@@ -42,20 +42,25 @@ def _job_dict(row):
 
 
 @app.get("/api/health")
-def health():
+async def health():
+    worker = await wan_client.worker_health()
     return {
         "status": "ok",
         "app": settings.app_name,
-        "gpu_connected": settings.wan_configured,
+        "gpu_connected": worker["ready"],
+        "worker": worker,
         "model": "Wan-AI/Wan2.2-TI2V-5B",
     }
 
 
 @app.get("/api/config")
-def public_config():
+async def public_config():
+    worker = await wan_client.worker_health()
     return {
         "model": "Wan-AI/Wan2.2-TI2V-5B",
-        "gpu_connected": settings.wan_configured,
+        "gpu_connected": worker["ready"],
+        "worker_reachable": worker["reachable"],
+        "worker_status": worker["status"],
         "supported_modes": ["text-to-video", "image-to-video"],
         "resolutions": ["720p"],
         "aspect_ratios": ["16:9", "9:16"],
