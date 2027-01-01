@@ -14,6 +14,10 @@ const modelProfile = document.querySelector("#model-profile");
 const resolutionSelect = document.querySelector("#resolution");
 const engineTag = document.querySelector("#engine-tag");
 const editorFiles = document.querySelector("#editor-files");
+const editorMusic = document.querySelector("#editor-music");
+const editorTitle = document.querySelector("#editor-title");
+const editorTransition = document.querySelector("#editor-transition");
+const musicVolume = document.querySelector("#music-volume");
 const timeline = document.querySelector("#timeline");
 const timelineSummary = document.querySelector("#timeline-summary");
 const exportButton = document.querySelector("#export-timeline");
@@ -193,6 +197,10 @@ exportButton.addEventListener("click", async () => {
   const body = new FormData();
   editorClips.forEach(clip => body.append("clips", clip.file));
   body.append("trims", JSON.stringify(editorClips.map(clip => ({ start: clip.start, end: clip.end }))));
+  if (editorMusic.files && editorMusic.files[0]) body.append("music", editorMusic.files[0]);
+  body.append("title", editorTitle.value.trim());
+  body.append("transition", editorTransition.value);
+  body.append("music_volume", musicVolume.value);
   try {
     const result = await api("/api/editor/export", { method: "POST", body });
     exportResult.innerHTML = `<strong>Your edited video is ready.</strong><video controls src="${escapeHtml(result.video_url)}"></video><a class="video-link" href="${escapeHtml(result.video_url)}" download>↓ Download edited MP4</a>`;
