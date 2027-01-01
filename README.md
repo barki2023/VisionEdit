@@ -55,11 +55,11 @@ Codespaces is for application development, not Wan inference. Real video generat
 
 ### Timeline editor extras
 
-The timeline export can add a background audio track, an optional on-screen title, and either fade-in/fade-out on each clip or hard cuts. The title overlay uses the DejaVu Sans font. On Ubuntu/Codespaces install the editor dependencies with:
+The timeline export can preserve or mute original clip audio, mix an optional background audio track, add an on-screen title, and apply fade-in/fade-out on each clip or hard cuts. Audio levels are independently adjustable. The title overlay uses the DejaVu Sans font. On Ubuntu/Codespaces install the editor dependencies with:
 
 ```bash
 sudo apt-get update
 sudo apt-get install -y ffmpeg fonts-dejavu-core
 ```
 
-Music is looped to cover the selected timeline and mixed at the chosen volume. The editor currently exports silent clip audio plus the optional music track; original clip audio is not mixed yet.
+Music is looped to cover the selected timeline and mixed with original clip audio at the selected levels. Clips without an audio stream are handled with a silent audio track so they can still be joined consistently.
