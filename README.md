@@ -25,14 +25,14 @@ uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
 
 Open port **8000** in the Codespaces Ports panel.
 
-The interface and API can be previewed before a GPU worker is connected. Generation requests will return a clear configuration error until `WAN_API_URL` points to a running worker.
+The interface and API can be previewed before a GPU worker is connected. Generation requests will return a clear configuration error until `WAN_API_URL` points to a ready GPU worker. The backend checks the worker's live health endpoint; a configured URL alone does not mean GPU inference is available.
 
 ## Connect the Wan GPU worker
 
 Set these environment variables in the app environment:
 
 - `WAN_API_URL`: base URL of the GPU worker, for example `https://your-worker.example.com`
-- `WAN_API_KEY`: optional bearer token expected by the worker
+- `WAN_API_KEY`: required bearer token; it must match the worker's secret
 - `WAN_REQUEST_TIMEOUT`: request timeout in seconds
 
 VisionEdit expects the worker to implement this HTTP contract:
@@ -43,8 +43,8 @@ VisionEdit expects the worker to implement this HTTP contract:
 
 - `prompt` (string)
 - `mode` (`text-to-video` or `image-to-video`)
-- `aspect_ratio` (`16:9`, `9:16`, or `1:1`)
-- `resolution` (`480p` or `720p`)
+- `aspect_ratio` (`16:9` or `9:16`)
+- `resolution` (`720p` only)
 - `duration_seconds` (integer)
 - `image` (optional uploaded image; required for image-to-video)
 
@@ -68,6 +68,10 @@ Return JSON such as:
 ```
 
 Allowed statuses: `queued`, `processing`, `completed`, `failed`. When completed, provide a reachable `video_url`.
+
+## Deploy the GPU worker
+
+See [worker/README.md](worker/README.md) for the Docker Compose deployment guide. The worker requires a compatible NVIDIA GPU, NVIDIA Container Toolkit, persistent model storage, and a private `WAN_API_KEY`. Do not download the model into Codespaces: Codespaces does not provide the required NVIDIA GPU for inference.
 
 ## Important model/runtime note
 
