@@ -189,6 +189,8 @@ async def create_generation(
         raise HTTPException(status_code=400, detail="Image upload must match the selected mode.")
     if aspect_ratio not in {"16:9", "9:16"}:
         raise HTTPException(status_code=400, detail="This worker currently supports 16:9 and 9:16.")
+    if model_profile == "lite" and aspect_ratio != "16:9":
+        raise HTTPException(status_code=400, detail="Lite currently supports landscape 16:9 only.")
     if model_profile == "high_quality" and resolution != "720p":
         raise HTTPException(status_code=400, detail="High Quality currently supports 720p only.")
     if model_profile == "lite" and resolution != "480p":
