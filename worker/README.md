@@ -22,12 +22,14 @@ cp .env.example .env
 
 Edit `.env` and replace `WAN_API_KEY` with a long random secret. Keep this file private; never commit it or paste it into chat. Set the same value as `WAN_API_KEY` in the VisionEdit backend environment. Set `WAN_API_URL` in the backend to the worker's reachable base URL.
 
-Check the host first:
+Check the host first from the `worker` directory:
 
 ```bash
-nvidia-smi
-docker compose version
+chmod +x check_host.sh
+./check_host.sh
 ```
+
+The preflight checks for an NVIDIA GPU, at least 24 GB VRAM, Docker Compose v2, and at least 50 GB free disk. It does not download model files or prove that inference will work. It also never prints the contents of your `.env` file.
 
 Build and start the worker:
 
