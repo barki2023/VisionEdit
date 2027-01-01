@@ -44,19 +44,40 @@ def _authorized(authorization: Optional[str]) -> None:
 
 
 def _gpu_details() -> dict:
+    """Check both NVIDIA driver visibility and CUDA access from this Python runtime."""
     if not shutil.which("nvidia-smi"):
-        return {"available": False, "name": None}
+        return {"available": False, "name": None, "cuda_available": False, "detail": "nvidia-smi is not available."}
     try:
         result = subprocess.run(
-            ["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
+            ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"],
             capture_output=True, text=True, timeout=5, check=False,
         )
         if result.returncode != 0:
-            return {"available": False, "name": None}
-        name = result.stdout.strip().splitlines()[0] if result.stdout.strip() else None
-        return {"available": bool(name), "name": name}
-    except (OSError, subprocess.TimeoutExpired):
-        return {"available": False, "name": None}
+            return {"available": False, "name": None, "cuda_available": False, "detail": "nvidia-smi could not query the GPU."}
+        first_line = result.stdout.strip().splitlines()[0] if result.stdout.strip() else ""
+        parts = [part.strip() for part in first_line.split(",", 1)]
+        name = parts[0] if parts else None
+        memory = parts[1] if len(parts) > 1 else None
+        try:
+            import torch
+            cuda_available = bool(torch.cuda.is_available())
+            cuda_name = torch.cuda.get_device_name(0) if cuda_available else None
+            cuda_version = torch.version.cuda
+        except Exception as exc:
+            return {
+                "available": False, "name": name, "cuda_available": False,
+                "memory_total": memory, "detail": f"PyTorch CUDA check failed: {exc}",
+            }
+        return {
+            "available": bool(name) and cuda_available,
+            "name": cuda_name or name,
+            "cuda_available": cuda_available,
+            "cuda_version": cuda_version,
+            "memory_total": memory,
+            "detail": None if cuda_available else "NVIDIA driver is visible, but PyTorch cannot access CUDA.",
+        }
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"available": False, "name": None, "cuda_available": False, "detail": str(exc)}
 
 
 def _hq_model_ready() -> bool:
@@ -150,6 +171,10 @@ def health():
         "status": "ready" if gpu["available"] and (hq_ready or lite_ready) else "not_ready",
         "gpu_available": gpu["available"],
         "gpu_name": gpu["name"],
+        "cuda_available": gpu.get("cuda_available", False),
+        "cuda_version": gpu.get("cuda_version"),
+        "gpu_memory_total": gpu.get("memory_total"),
+        "gpu_detail": gpu.get("detail"),
         "models": {
             "high_quality": {
                 "ready": hq_ready, "model": "Wan-AI/Wan2.2-TI2V-5B",
