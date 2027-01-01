@@ -42,6 +42,7 @@ class WanClient:
                 "gpu_name": payload.get("gpu_name"),
                 "model_ready": bool(payload.get("model_ready")),
                 "model_files_present": bool(payload.get("model_files_present")),
+                "models": payload.get("models", {}),
                 "detail": None,
             }
         except (httpx.HTTPError, ValueError) as exc:
