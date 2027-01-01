@@ -202,6 +202,9 @@ async def export_timeline(
         EXPORT_DIR.mkdir(parents=True, exist_ok=True)
         output_name = f"visionedit_{job_dir.name}.mp4"
         output_path = EXPORT_DIR / output_name
+        export_duration = sum(selected_durations)
+        if transition == "crossfade" and len(normalized) > 1:
+            export_duration -= min(0.5, min(selected_durations) / 2) * (len(normalized) - 1)
         command = [ffmpeg, "-y", "-i", str(assembled)]
         if audio_path:
             command += ["-stream_loop", "-1", "-i", str(audio_path)]
@@ -234,7 +237,7 @@ async def export_timeline(
             command += ["-map", "0:v:0", "-map", "0:a:0"]
 
         command += [
-            "-t", f"{sum(selected_durations) - (min(0.5, min(selected_durations) / 2) * (len(normalized) - 1) if transition == \"crossfade\" else 0):.3f}",
+            "-t", f"{export_duration:.3f}",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
             "-movflags", "+faststart", str(output_path),
