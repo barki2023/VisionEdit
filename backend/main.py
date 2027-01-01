@@ -81,6 +81,8 @@ async def create_generation(
 ):
     if model_profile == "lite" and mode != "text-to-video":
         raise HTTPException(status_code=400, detail="The Lite model supports text-to-video only.")
+    if model_profile == "lite" and aspect_ratio != "16:9":
+        raise HTTPException(status_code=400, detail="The Lite profile currently supports landscape 16:9 only.")
     if model_profile == "lite" and resolution != "480p":
         raise HTTPException(status_code=400, detail="The Lite model supports 480p only.")
     if model_profile == "high_quality" and resolution != "720p":
