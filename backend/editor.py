@@ -115,7 +115,7 @@ async def export_timeline(
             else:
                 audio_input = "0:a:0"
 
-            audio_filter = f"aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume={clip_volume:.3f}"
+            audio_filter = f"aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume={clip_volume:.3f},apad"
             if transition == "fade":
                 fade = min(0.45, duration / 4)
                 audio_filter += f",afade=t=in:st=0:d={fade:.3f},afade=t=out:st={max(0, duration-fade):.3f}:d={fade:.3f}"
@@ -125,7 +125,7 @@ async def export_timeline(
                 "-vf", vf, "-af", audio_filter,
                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
                 "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000",
-                "-ac", "2", "-b:a", "160k", "-shortest", str(target),
+                "-ac", "2", "-b:a", "160k", "-t", str(duration), str(target),
             ]
             _run(command, f"Could not process clip {index + 1}. Check the video file.")
             normalized.append(target)
