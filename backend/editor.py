@@ -173,7 +173,7 @@ async def export_timeline(
         if audio_path:
             command += [
                 "-filter_complex",
-                f"[0:a]volume={clip_volume:.3f}[original];[1:a]volume={music_volume:.3f}[background];"
+                f"[0:a]anull[original];[1:a]volume={music_volume:.3f}[background];"
                 "[original][background]amix=inputs=2:duration=first:dropout_transition=2[aout]",
                 "-map", "0:v:0", "-map", "[aout]",
             ]
