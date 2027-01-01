@@ -1,56 +1,92 @@
 # VisionEdit Wan 2.2 Worker
 
-This is the remote GPU service expected by the VisionEdit backend.
+This is the remote GPU service expected by the VisionEdit backend. The frontend and backend can run in Codespaces; Wan inference needs a separate compatible NVIDIA GPU host.
 
-## Requirements
+## Hardware and storage
 
 - NVIDIA GPU with at least 24 GB VRAM for the official single-GPU 720p TI2V-5B workflow.
-- Persistent storage mounted at `/models` with at least 50 GB recommended. The required model weights are approximately 34.2 GB before generated videos and filesystem overhead.
-- A private `WAN_API_KEY` environment secret.
-- Wan 2.2 model weights downloaded to `/models/Wan2.2-TI2V-5B`.
+- NVIDIA driver and NVIDIA Container Toolkit compatible with the container's CUDA runtime.
+- Linux host with Docker Engine and Docker Compose v2.
+- Persistent storage: allow at least 50 GB. The selected model weights are approximately 34.2 GB before outputs and filesystem overhead.
 
-## Runtime configuration
+Do not assume a free notebook or Codespaces environment provides a usable GPU. This worker checks readiness and refuses generation requests if the GPU or required model files are missing.
 
-Set these environment variables in the worker host:
+## Configure and start
 
-- `WAN_API_KEY`: required bearer token shared with VisionEdit as `WAN_API_KEY`.
-- `MODEL_DIR`: model directory (default shown above).
-- `OUTPUT_DIR`: persistent output directory.
-- `MAX_UPLOAD_MB`: optional image upload limit.
+From the repository root:
 
-The worker exposes `GET /health`, `POST /v1/generations`, `GET /v1/generations/{id}`, and `GET /outputs/{filename}`.
+```bash
+cd worker
+cp .env.example .env
+```
 
-The health endpoint reports `ready` only when the GPU is detected, the Wan inference code exists, and all five required weight files are present. It is safe to call without an API key; generation and job-status endpoints require the bearer key.
+Edit `.env` and replace `WAN_API_KEY` with a long random secret. Keep this file private; never commit it or paste it into chat. Set the same value as `WAN_API_KEY` in the VisionEdit backend environment. Set `WAN_API_URL` in the backend to the worker's reachable base URL.
 
-## Current MVP limits
+Check the host first:
 
-- 720p only.
-- 16:9 and 9:16 only.
-- Up to 5 seconds per generation.
-- One inference process at a time to avoid competing for GPU memory.
-- One worker process and in-memory job tracking; restart clears job state.
-- Progress is queued/processing/completed/failed; detailed step progress is not yet reported.
+```bash
+nvidia-smi
+docker compose version
+```
 
-The official Wan 2.2 TI2V-5B command uses `--task ti2v-5B`, `--offload_model True`, `--convert_model_dtype`, and `--t5_cpu`. Frame count must be 4n+1. Check the upstream Wan 2.2 README before changing inference flags.
+Build and start the worker:
 
-## Important
+```bash
+docker compose up -d --build
+docker compose ps
+docker compose logs -f wan-worker
+```
 
-Do not deploy this worker on paid hardware until the owner has reviewed the price and explicitly approved it. The Docker image is a deployment scaffold, not proof that a specific host's GPU, storage, or CUDA environment is compatible.
+The image installs Wan 2.2 and its Python dependencies. FlashAttention compilation can take time and may fail if the host/container toolchain is incompatible. The Dockerfile is a starting configuration; validate it on the target GPU host before relying on it.
 
 ## Download model weights
 
-The Docker image intentionally does not bundle the multi-gigabyte model weights.
-Attach a persistent volume to the worker and mount it at `/models`, then run
-this once inside the worker container:
+The model weights are not bundled into the image. The Compose file persists them in `worker/models`. Once the container image has built, run:
 
 ```bash
-python /app/download_model.py
+docker compose run --rm wan-worker python /app/download_model.py
 ```
 
-The downloader fetches the required model weights and tokenizer files, while skipping example images and other non-inference assets. The required model weights are approximately 34.2 GB; allow at least 50 GB for the model, generated outputs, and overhead.
+Allow the download to finish; it requires roughly 34.2 GB of model files. Do not delete the `models` directory between restarts.
 
-The repository is public, so a Hugging Face token is not required for this
-download. Keep the volume attached between restarts; otherwise the weights
-must be downloaded again. Check the host's storage and download limits before
-starting. The download script uses the public
-`Wan-AI/Wan2.2-TI2V-5B` repository by default.
+Check readiness:
+
+```bash
+curl http://localhost:7860/health
+```
+
+The worker is ready only when its NVIDIA GPU, Wan inference code, and required model files are detected. The health endpoint is public for monitoring; generation and job-status routes require the bearer key.
+
+## Connect VisionEdit
+
+Configure the backend environment:
+
+```env
+WAN_API_URL=http://YOUR_WORKER_HOST:7860
+WAN_API_KEY=the-same-secret-as-worker
+```
+
+Use the actual private network address or HTTPS endpoint of your worker. Do not expose the worker directly to the public internet without HTTPS, firewall restrictions, and appropriate access controls.
+
+## MVP limitations
+
+- Wan-AI/Wan2.2-TI2V-5B; text-to-video and image-to-video.
+- 720p output, 16:9 or 9:16.
+- Up to 5 seconds per generation.
+- One inference at a time.
+- Job state is in memory and is lost if the worker restarts.
+- Progress reporting is coarse rather than a live model-step percentage.
+
+The upstream inference command uses `--task ti2v-5B`, `--offload_model True`, `--convert_model_dtype`, and `--t5_cpu`. Frame counts must be 4n+1. Consult the [official Wan 2.2 repository](https://github.com/Wan-Video/Wan2.2) before changing model flags.
+
+## Cost and safety
+
+Do not deploy on paid hardware or enable billing without reviewing the cost and getting the account owner's/guardian's approval. A GPU provider's free tier may have strict time, storage, or usage limits and may not be suitable for this model.
+
+To stop the worker:
+
+```bash
+docker compose down
+```
+
+This keeps the model and output directories on disk. To also remove the model weights, manually remove `worker/models` only after confirming you no longer need them.
