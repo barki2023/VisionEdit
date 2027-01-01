@@ -147,6 +147,12 @@ async def create_generation(
     image: UploadFile | None = File(None),
 ):
     _authorized(authorization)
+    gpu = _gpu_details()
+    if not gpu["available"] or not _model_files_present() or not (WAN_DIR / "generate.py").is_file():
+        raise HTTPException(
+            status_code=503,
+            detail="Video generation is unavailable: the GPU worker or Wan model is not ready.",
+        )
     if mode not in {"text-to-video", "image-to-video"}:
         raise HTTPException(status_code=400, detail="Unsupported generation mode.")
     if (mode == "image-to-video") != (image is not None):
