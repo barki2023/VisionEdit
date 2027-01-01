@@ -14,7 +14,7 @@
   <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
   <header class="topbar">
     <a class="brand" href="/"><span class="brand-mark">V</span><span>VISION<span class="brand-light">EDIT</span></span></a>
-    <div class="topbar-right"><span class="model-label">POWERED BY <b>WAN 2.2</b></span><span id="connection" class="connection"><i></i> Checking GPU</span></div>
+    <div class="topbar-right"><span class="model-label">POWERED BY <b>WAN VIDEO</b></span><span id="connection" class="connection"><i></i> Checking GPU</span></div>
   </header>
 
   <main class="shell">
@@ -25,7 +25,7 @@
     </section>
 
     <section class="studio">
-      <div class="studio-head"><div><span class="section-kicker">CREATE</span><h2>New generation</h2></div><span class="engine-tag">WAN-AI / TI2V-5B</span></div>
+      <div class="studio-head"><div><span class="section-kicker">CREATE</span><h2>New generation</h2></div><span class="engine-tag" id="engine-tag">WAN-AI / TI2V-5B</span></div>
       <div class="mode-switch" role="tablist" aria-label="Generation mode">
         <button class="mode active" data-mode="text-to-video" type="button"><span>✦</span> Text to video</button>
         <button class="mode" data-mode="image-to-video" type="button"><span>▧</span> Image to video</button>
@@ -43,6 +43,7 @@
         </div>
 
         <div class="settings">
+          <div class="setting"><label for="model-profile">MODEL</label><select id="model-profile"><option value="high_quality">High Quality · Wan 2.2 5B</option><option value="lite">Lite · Wan 2.1 1.3B</option></select></div>
           <div class="setting"><label for="aspect">ASPECT RATIO</label><select id="aspect"><option value="16:9">Landscape · 16:9</option><option value="9:16">Portrait · 9:16</option></select></div>
           <div class="setting"><label for="resolution">RESOLUTION</label><select id="resolution"><option value="720p">720p</option></select></div>
           <div class="setting"><label for="duration">DURATION</label><select id="duration"><option value="5">5 seconds</option></select></div>
