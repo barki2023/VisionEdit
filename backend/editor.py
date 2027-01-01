@@ -12,26 +12,42 @@ from backend.config import settings
 router = APIRouter(prefix="/api/editor", tags=["editor"])
 MEDIA_DIR = Path(settings.database_path).resolve().parent / "editor_media"
 EXPORT_DIR = MEDIA_DIR / "exports"
-ALLOWED_VIDEO_TYPES = {"video/mp4", "video/quicktime", "video/webm", "video/x-matroska"}
+VIDEO_TYPES = {"video/mp4", "video/quicktime", "video/webm", "video/x-matroska"}
+AUDIO_TYPES = {"audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/mp4", "audio/aac", "audio/ogg", "audio/webm"}
 
 
-def _ffmpeg_path() -> str:
+def _ffmpeg() -> str:
     binary = shutil.which("ffmpeg")
     if not binary:
-        raise HTTPException(
-            status_code=503,
-            detail="Video editing requires FFmpeg. Install FFmpeg and make sure it is on PATH.",
-        )
+        raise HTTPException(status_code=503, detail="Install FFmpeg before using the timeline editor.")
     return binary
+
+
+def _run(command: list[str], message: str) -> None:
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=900)
+    except subprocess.TimeoutExpired as exc:
+        raise HTTPException(status_code=504, detail="Export timed out. Try shorter clips.") from exc
+    if result.returncode != 0:
+        raise HTTPException(status_code=422, detail=message)
 
 
 @router.post("/export")
 async def export_timeline(
     clips: list[UploadFile] = File(...),
     trims: str = Form("[]"),
+    music: UploadFile | None = File(None),
+    title: str = Form(""),
+    transition: str = Form("fade"),
+    music_volume: float = Form(0.22, ge=0, le=1),
 ):
     if not 1 <= len(clips) <= 8:
         raise HTTPException(status_code=400, detail="Add between 1 and 8 video clips.")
+    if transition not in {"none", "fade"}:
+        raise HTTPException(status_code=400, detail="Invalid transition option.")
+    title = title.strip()
+    if len(title) > 80:
+        raise HTTPException(status_code=400, detail="Title must be 80 characters or fewer.")
     try:
         trim_data = json.loads(trims)
         if not isinstance(trim_data, list) or len(trim_data) != len(clips):
@@ -39,75 +55,83 @@ async def export_timeline(
     except (ValueError, TypeError):
         raise HTTPException(status_code=400, detail="Invalid timeline trim settings.")
 
-    ffmpeg = _ffmpeg_path()
+    ffmpeg = _ffmpeg()
     job_dir = MEDIA_DIR / uuid.uuid4().hex
     job_dir.mkdir(parents=True, exist_ok=True)
-    input_paths = []
     total_bytes = 0
-
     try:
+        normalized = []
+        selected_durations = []
         for index, (clip, trim) in enumerate(zip(clips, trim_data)):
-            if clip.content_type not in ALLOWED_VIDEO_TYPES:
+            if clip.content_type not in VIDEO_TYPES:
                 raise HTTPException(status_code=415, detail="Use MP4, MOV, WebM or MKV video clips.")
             if not isinstance(trim, dict):
                 raise HTTPException(status_code=400, detail="Invalid trim settings.")
             try:
-                start = float(trim.get("start", 0))
-                end = float(trim.get("end", 0))
+                start, end = float(trim.get("start", 0)), float(trim.get("end", 0))
             except (TypeError, ValueError):
                 raise HTTPException(status_code=400, detail="Trim values must be numbers.")
             if start < 0 or end <= start or end > 600:
                 raise HTTPException(status_code=400, detail="Each clip needs a valid trim range (maximum 10 minutes).")
-
             data = await clip.read()
             total_bytes += len(data)
             if total_bytes > settings.max_upload_mb * 1024 * 1024 * 4:
-                raise HTTPException(status_code=413, detail="Combined clips exceed the upload limit.")
-            path = job_dir / f"clip_{index:02d}.mp4"
-            path.write_bytes(data)
-            input_paths.append((path, start, end))
-
-        # Normalize each selected range, then concatenate identical MP4 streams.
-        normalized = []
-        for index, (source, start, end) in enumerate(input_paths):
+                raise HTTPException(status_code=413, detail="Combined uploads exceed the upload limit.")
+            source = job_dir / f"source_{index:02d}"
+            source.write_bytes(data)
+            duration = end - start
+            selected_durations.append(duration)
             target = job_dir / f"part_{index:02d}.mp4"
-            command = [
-                ffmpeg, "-y", "-ss", str(start), "-i", str(source), "-t", str(end - start),
-                "-map", "0:v:0", "-an", "-vf",
-                "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24",
-                "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
-                "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(target),
-            ]
-            result = subprocess.run(command, capture_output=True, text=True, timeout=900)
-            if result.returncode != 0 or not target.exists():
-                raise HTTPException(status_code=422, detail=f"Could not process clip {index + 1}. Check that it is a valid video.")
+            vf = "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24"
+            if transition == "fade":
+                fade = min(0.45, duration / 4)
+                vf += f",fade=t=in:st=0:d={fade:.3f},fade=t=out:st={max(0, duration-fade):.3f}:d={fade:.3f}"
+            _run([ffmpeg, "-y", "-ss", str(start), "-i", str(source), "-t", str(duration),
+                  "-map", "0:v:0", "-an", "-vf", vf, "-c:v", "libx264", "-preset", "veryfast",
+                  "-crf", "23", "-pix_fmt", "yuv420p", str(target)],
+                 f"Could not process clip {index + 1}. Check the video file.")
             normalized.append(target)
 
         concat_file = job_dir / "concat.txt"
-        concat_file.write_text(
-            "".join(f"file '{path.as_posix()}'\n" for path in normalized),
-            encoding="utf-8",
-        )
+        concat_file.write_text("".join(f"file '{p.as_posix()}'\\n" for p in normalized), encoding="utf-8")
+        assembled = job_dir / "assembled.mp4"
+        _run([ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file), "-c", "copy", str(assembled)],
+             "Could not assemble the timeline.")
+
+        EXPORT_DIR.mkdir(parents=True, exist_ok=True)
         output_name = f"visionedit_{job_dir.name}.mp4"
         output_path = EXPORT_DIR / output_name
-        EXPORT_DIR.mkdir(parents=True, exist_ok=True)
-        result = subprocess.run(
-            [ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file),
-             "-c", "copy", "-movflags", "+faststart", str(output_path)],
-            capture_output=True, text=True, timeout=900,
-        )
-        if result.returncode != 0 or not output_path.exists():
-            raise HTTPException(status_code=500, detail="Could not assemble the edited video.")
+        command = [ffmpeg, "-y", "-i", str(assembled)]
+        if music is not None:
+            if music.content_type not in AUDIO_TYPES:
+                raise HTTPException(status_code=415, detail="Use MP3, WAV, M4A, AAC, OGG or WebM audio.")
+            audio_data = await music.read()
+            total_bytes += len(audio_data)
+            if total_bytes > settings.max_upload_mb * 1024 * 1024 * 4:
+                raise HTTPException(status_code=413, detail="Video and music exceed the upload limit.")
+            audio_path = job_dir / "background_audio"
+            audio_path.write_bytes(audio_data)
+            command += ["-stream_loop", "-1", "-i", str(audio_path)]
+        if title:
+            title_file = job_dir / "title.txt"
+            title_file.write_text(title, encoding="utf-8")
+            font = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+            command += ["-vf", f"drawtext=fontfile={font}:textfile={title_file}:fontcolor=white:fontsize=42:borderw=2:bordercolor=black@0.8:box=1:boxcolor=black@0.35:boxborderw=16:x=(w-text_w)/2:y=h*0.78"]
+        if music is not None:
+            command += ["-filter_complex", f"[1:a]volume={music_volume:.2f},afade=t=in:st=0:d=1[audio]", "-map", "0:v:0", "-map", "[audio]", "-t", str(sum(selected_durations))]
+        else:
+            command += ["-map", "0:v:0", "-an"]
+        command += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(output_path)]
+        _run(command, "Could not finish export. Check FFmpeg and the DejaVu font package.")
         return {"status": "completed", "video_url": f"/api/editor/exports/{output_name}"}
-    except subprocess.TimeoutExpired:
-        raise HTTPException(status_code=504, detail="Video export took too long and was stopped.")
     finally:
         shutil.rmtree(job_dir, ignore_errors=True)
 
 
 @router.get("/exports/{filename}")
 def get_export(filename: str):
-    if not filename.startswith("visionedit_") or not filename.endswith(".mp4") or "/" in filename or "\\" in filename:
+    if not filename.startswith("visionedit_") or not filename.endswith(".mp4") or "/" in filename or "\\\\" in filename:
         raise HTTPException(status_code=404, detail="Export not found.")
     path = EXPORT_DIR / filename
     if not path.is_file():
