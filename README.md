@@ -1,24 +1,19 @@
-# VisionEdit
+# VisionEdit — AI Video Generator
 
-A cinematic AI video studio powered by open Wan video models. The web application runs separately from GPU inference: develop the app in Codespaces and connect a compatible remote GPU worker for AI generation.
+VisionEdit is an AI video-generation web app built around open Wan video models. The Codespaces app handles the interface, generation requests and history. A separate compatible NVIDIA GPU worker runs the actual AI model.
 
-## Current foundation
+## Core features
 
-- Text-to-video and image-to-video workflows for the High Quality profile
-- Lite and High Quality model profiles with capability checks
-- Prompt, aspect-ratio, resolution, and duration controls
-- FastAPI backend with SQLite generation history
-- Live generation status polling and video previews
-- Delete entries from generation history
-- FFmpeg timeline editor: upload up to 8 clips, trim in/out points, arrange them in order, and export MP4
-- Preserve or mute original clip audio and adjust its volume
-- Add optional background music and adjust its volume
-- Add a main title and subtitle with independent top, center, or bottom positioning
-- Apply per-clip fade-in/fade-out or use hard cuts
+- Text-to-video generation with a written prompt.
+- Image-to-video generation with a reference image (Wan 2.2 profile).
+- Wan 2.1 Lite and Wan 2.2 High Quality model profiles.
+- Model capability and GPU-worker readiness checks.
+- Live job status, generated video previews, and downloads.
+- Saved generation history.
 
-## Run the application
+## Run the web app in GitHub Codespaces
 
-Use Python 3.10+.
+Use Python 3.10+:
 
 ```bash
 python -m venv .venv
@@ -30,28 +25,17 @@ uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
 
 Open port **8000** in the Codespaces Ports panel.
 
-## Enable the timeline editor
+## Connect the AI generation worker
 
-The editor requires FFmpeg and FFprobe. On Ubuntu-based Codespaces:
+The web app does not run large video models inside Codespaces. It sends generation jobs to a separate GPU worker.
 
-```bash
-sudo apt-get update
-sudo apt-get install -y ffmpeg fonts-dejavu-core
-ffmpeg -version
-ffprobe -version
-```
+Set these variables in the app environment:
 
-The editor normalizes clips to 720p, 24 fps, and H.264/AAC before joining them. Exports are stored in the app data directory, so keep that directory persistent if you want to retain them. Fade mode applies a short fade-in and fade-out to each clip; it is not a true overlapping crossfade.
+- `WAN_API_URL`: reachable base URL of the worker.
+- `WAN_API_KEY`: bearer key matching the worker's configured key.
+- `WAN_REQUEST_TIMEOUT`: HTTP request timeout in seconds.
 
-## Connect the Wan GPU worker
-
-Set these environment variables in the app environment:
-
-- `WAN_API_URL`: base URL of the GPU worker
-- `WAN_API_KEY`: bearer token matching the worker's secret
-- `WAN_REQUEST_TIMEOUT`: request timeout in seconds
-
-See [docs/MODEL_PROFILES.md](docs/MODEL_PROFILES.md) for model profile limits and [worker/README.md](worker/README.md) for worker setup.
+See [worker/README.md](worker/README.md) for GPU-worker setup and [docs/MODEL_PROFILES.md](docs/MODEL_PROFILES.md) for the model capability notes.
 
 ## API
 
@@ -61,9 +45,9 @@ See [docs/MODEL_PROFILES.md](docs/MODEL_PROFILES.md) for model profile limits an
 - `GET /api/generations`
 - `GET /api/generations/{id}`
 - `DELETE /api/generations/{id}`
-- `POST /api/editor/export`
-- `GET /api/editor/exports/{filename}`
 
-## Runtime note
+## Important status
 
-Codespaces is for application development, not Wan inference. Real AI video generation requires a separate compatible NVIDIA GPU worker. The worker build and real GPU inference have not yet been validated on that hardware; do not treat the generator as production-ready until those tests pass.
+The web app and worker integration are implemented, but this repository has not yet completed an end-to-end generation test on a compatible GPU. The model download, Docker build and real inference still need validation on that hardware. Do not treat generation as production-ready until those tests pass.
+
+Codespaces is the development environment, not the GPU inference host. Do not enable paid GPU billing without the account owner's/guardian's approval.
