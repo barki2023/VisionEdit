@@ -46,6 +46,7 @@ function updateModelControls() {
   engineTag.textContent = lite ? "WAN-AI / T2V-1.3B" : "WAN-AI / TI2V-5B";
   if (lite) { selectedImage = null; imageInput.value = ""; imagePreview.classList.add("hidden"); previewImage.removeAttribute("src"); }
 }
+updateModelControls();
 modelProfile.addEventListener("change", () => {
   updateModelControls();
   message.textContent = modelProfile.value === "lite" ? "Lite uses text-to-video at 480p. Image-to-video is unavailable in this profile." : "High Quality supports text-to-video and image-to-video at 720p.";
