@@ -52,3 +52,14 @@ See [docs/MODEL_PROFILES.md](docs/MODEL_PROFILES.md) for the model profile limit
 ## Important runtime note
 
 Codespaces is for application development, not Wan inference. Real video generation requires a separate compatible NVIDIA GPU worker. The worker build and real GPU inference still need to be validated on that hardware before production use.
+
+### Timeline editor extras
+
+The timeline export can add a background audio track, an optional on-screen title, and either fade-in/fade-out on each clip or hard cuts. The title overlay uses the DejaVu Sans font. On Ubuntu/Codespaces install the editor dependencies with:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y ffmpeg fonts-dejavu-core
+```
+
+Music is looped to cover the selected timeline and mixed at the chosen volume. The editor currently exports silent clip audio plus the optional music track; original clip audio is not mixed yet.
