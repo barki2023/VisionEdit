@@ -83,10 +83,20 @@ async function api(path, options = {}) {
 async function checkHealth() {
   try {
     const health = await api("/api/health");
+    const config = await api("/api/config");
     connection.classList.toggle("online", health.gpu_connected);
     connection.innerHTML = health.gpu_connected
       ? "<i></i> GPU connected"
       : "<i></i> GPU not connected";
+    const states = config.models || {};
+    const liteReady = Boolean(states.lite?.ready);
+    const highReady = Boolean(states.high_quality?.ready);
+    modelProfile.options[0].textContent = highReady
+      ? "High Quality · Wan 2.2 5B · Ready"
+      : "High Quality · Wan 2.2 5B · Not installed";
+    modelProfile.options[1].textContent = liteReady
+      ? "Lite · Wan 2.1 1.3B · Ready"
+      : "Lite · Wan 2.1 1.3B · Not installed";
   } catch {
     connection.classList.remove("online");
     connection.innerHTML = "<i></i> API unavailable";
