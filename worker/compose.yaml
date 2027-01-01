@@ -1,0 +1,38 @@
+services:
+  wan-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: visionedit-wan-worker:local
+    container_name: visionedit-wan-worker
+    restart: unless-stopped
+    ports:
+      - "${WORKER_PORT:-7860}:7860"
+    env_file:
+      - .env
+    environment:
+      WAN_DIR: /opt/Wan2.2
+      MODEL_DIR: /models/Wan2.2-TI2V-5B
+      OUTPUT_DIR: /data/outputs
+      INPUT_DIR: /data/inputs
+    volumes:
+      - ./models:/models
+      - ./data/outputs:/data/outputs
+      - ./data/inputs:/data/inputs
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import json,urllib.request; d=json.load(urllib.request.urlopen('http://127.0.0.1:7860/health',timeout=5)); raise SystemExit(0 if d.get('status') == 'ready' else 1)"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10m
