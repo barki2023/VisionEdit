@@ -12,7 +12,7 @@ from backend.database import database, initialize_database
 from backend.wan_client import WanServiceError, wan_client
 
 
-app = FastAPI(title=settings.app_name, version="0.1.0")
+app = FastAPI(title=settings.app_name, version="0.2.0")
 
 
 @app.on_event("startup")
@@ -33,12 +33,17 @@ def _job_dict(row):
     return {
         "id": row["id"],
         "prompt": row["prompt"],
+        "model_profile": row["model_profile"],
         "mode": row["mode"],
+        "aspect_ratio": row["aspect_ratio"],
+        "resolution": row["resolution"],
+        "duration_seconds": row["duration_seconds"],
         "status": row["status"],
         "progress": row["progress"],
         "video_url": row["video_url"],
         "error": row["error"],
         "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
     }
 
 
@@ -123,9 +128,14 @@ async def create_generation(
     status = remote.get("status", "queued")
     with database() as connection:
         connection.execute(
-            """INSERT INTO generations (id, remote_id, prompt, mode, status)
-               VALUES (?, ?, ?, ?, ?)""",
-            (local_id, remote["id"], prompt, mode, status),
+            """INSERT INTO generations
+               (id, remote_id, prompt, mode, status, model_profile,
+                aspect_ratio, resolution, duration_seconds, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)""",
+            (
+                local_id, remote["id"], prompt, mode, status, model_profile,
+                aspect_ratio, resolution, duration_seconds,
+            ),
         )
     return {"id": local_id, "status": status, "message": "Generation submitted."}
 
@@ -157,7 +167,8 @@ async def get_generation(generation_id: str):
         with database() as connection:
             connection.execute(
                 """UPDATE generations
-                   SET status = ?, progress = ?, video_url = ?, error = ?
+                   SET status = ?, progress = ?, video_url = ?, error = ?,
+                       updated_at = CURRENT_TIMESTAMP
                    WHERE id = ?""",
                 (
                     remote["status"],
@@ -171,6 +182,17 @@ async def get_generation(generation_id: str):
                 "SELECT * FROM generations WHERE id = ?", (generation_id,)
             ).fetchone()
     return _job_dict(row)
+
+
+@app.delete("/api/generations/{generation_id}")
+def delete_generation(generation_id: str):
+    with database() as connection:
+        cursor = connection.execute(
+            "DELETE FROM generations WHERE id = ?", (generation_id,)
+        )
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Generation not found.")
+    return {"deleted": True, "id": generation_id}
 
 
 @app.get("/")
