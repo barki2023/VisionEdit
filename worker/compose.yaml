@@ -12,6 +12,8 @@ services:
       - .env
     environment:
       WAN_DIR: /opt/Wan2.2
+      WAN21_DIR: /opt/Wan2.1
+      LITE_MODEL_DIR: /models/Wan2.1-T2V-1.3B
       MODEL_DIR: /models/Wan2.2-TI2V-5B
       OUTPUT_DIR: /data/outputs
       INPUT_DIR: /data/inputs
