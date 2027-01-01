@@ -12,7 +12,7 @@ A cinematic AI video studio powered by open Wan video models. VisionEdit separat
 - Live job status polling and progress display
 - In-page generated-video playback and download link
 - Delete entries from generation history (does not delete worker output files)
-- Cinematic responsive interface
+- FFmpeg-based timeline editor: upload up to 8 clips, set in/out points, concatenate and export MP4\n- Cinematic responsive interface
 
 ## Run the application
 
@@ -26,7 +26,7 @@ cp .env.example .env
 uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-Open port **8000** in the Codespaces Ports panel.
+Open port **8000** in the Codespaces Ports panel.\n\n### Enable the timeline editor\n\nThe timeline editor needs the FFmpeg command-line program on the app server. In Ubuntu-based Codespaces, install it with:\n\n```bash\nsudo apt-get update && sudo apt-get install -y ffmpeg\nffmpeg -version\n```\n\nThe editor currently exports silent 720p MP4 files: it trims clips, normalizes their dimensions and frame rate, then joins them. Original clip audio, music, text overlays and transitions are not included in this first editing release. Exported files are stored under the app data directory; keep that directory persistent if you want to retain exports.
 
 The interface and API can be previewed before a GPU worker is connected. Generation requests will return a clear configuration error until `WAN_API_URL` points to a ready GPU worker. The backend checks the worker's live health endpoint; a configured URL alone does not mean GPU inference is available.
 
@@ -47,7 +47,7 @@ See [docs/MODEL_PROFILES.md](docs/MODEL_PROFILES.md) for the model profile limit
 - `POST /api/generations`
 - `GET /api/generations`
 - `GET /api/generations/{id}`
-- `DELETE /api/generations/{id}`
+- `DELETE /api/generations/{id}`\n- `POST /api/editor/export` (multipart: repeated `clips` files and a `trims` JSON array)\n- `GET /api/editor/exports/{filename}`
 
 ## Important runtime note
 
