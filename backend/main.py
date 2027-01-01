@@ -22,6 +22,7 @@ def startup() -> None:
 
 class GenerationRequest(BaseModel):
     prompt: str = Field(min_length=3, max_length=2000)
+    model_profile: Literal["lite", "high_quality"] = "high_quality"
     mode: Literal["text-to-video", "image-to-video"] = "text-to-video"
     aspect_ratio: Literal["16:9", "9:16", "1:1"] = "16:9"
     resolution: Literal["480p", "720p"] = "720p"
@@ -49,7 +50,7 @@ async def health():
         "app": settings.app_name,
         "gpu_connected": worker["ready"],
         "worker": worker,
-        "model": "Wan-AI/Wan2.2-TI2V-5B",
+        "models": worker.get("models", {}),
     }
 
 
@@ -57,12 +58,12 @@ async def health():
 async def public_config():
     worker = await wan_client.worker_health()
     return {
-        "model": "Wan-AI/Wan2.2-TI2V-5B",
+        "models": worker.get("models", {}),
         "gpu_connected": worker["ready"],
         "worker_reachable": worker["reachable"],
         "worker_status": worker["status"],
         "supported_modes": ["text-to-video", "image-to-video"],
-        "resolutions": ["720p"],
+        "resolutions": ["480p", "720p"],
         "aspect_ratios": ["16:9", "9:16"],
         "max_duration_seconds": 5,
     }
@@ -71,12 +72,19 @@ async def public_config():
 @app.post("/api/generations")
 async def create_generation(
     prompt: str = Form(..., min_length=3, max_length=2000),
+    model_profile: Literal["lite", "high_quality"] = Form("high_quality"),
     mode: Literal["text-to-video", "image-to-video"] = Form("text-to-video"),
     aspect_ratio: Literal["16:9", "9:16"] = Form("16:9"),
     resolution: Literal["720p"] = Form("720p"),
     duration_seconds: int = Form(5, ge=1, le=5),
     image: UploadFile | None = File(None),
 ):
+    if model_profile == "lite" and mode != "text-to-video":
+        raise HTTPException(status_code=400, detail="The Lite model supports text-to-video only.")
+    if model_profile == "lite" and resolution != "480p":
+        raise HTTPException(status_code=400, detail="The Lite model supports 480p only.")
+    if model_profile == "high_quality" and resolution != "720p":
+        raise HTTPException(status_code=400, detail="High Quality supports 720p only.")
     if mode == "image-to-video" and image is None:
         raise HTTPException(status_code=400, detail="Upload an image for image-to-video.")
     if mode == "text-to-video" and image is not None:
@@ -97,6 +105,7 @@ async def create_generation(
     try:
         remote = await wan_client.create_generation(
             prompt=prompt,
+            model_profile=model_profile,
             mode=mode,
             aspect_ratio=aspect_ratio,
             resolution=resolution,
