@@ -15,7 +15,7 @@ const resolutionSelect = document.querySelector("#resolution");
 const engineTag = document.querySelector("#engine-tag");
 let mode = "text-to-video";
 let selectedImage = null;
-let polling = new Set();
+const polling = new Set();
 
 promptInput.addEventListener("input", () => {
   charCount.textContent = `${promptInput.value.length} / 2000`;
@@ -95,12 +95,10 @@ async function checkHealth() {
       ? "<i></i> GPU connected"
       : "<i></i> GPU not connected";
     const states = config.models || {};
-    const liteReady = Boolean(states.lite?.ready);
-    const highReady = Boolean(states.high_quality?.ready);
-    modelProfile.options[0].textContent = highReady
+    modelProfile.options[0].textContent = states.high_quality?.ready
       ? "High Quality · Wan 2.2 5B · Ready"
       : "High Quality · Wan 2.2 5B · Not installed";
-    modelProfile.options[1].textContent = liteReady
+    modelProfile.options[1].textContent = states.lite?.ready
       ? "Lite · Wan 2.1 1.3B · Ready"
       : "Lite · Wan 2.1 1.3B · Not installed";
   } catch {
@@ -115,31 +113,48 @@ function escapeHtml(value) {
   })[char]);
 }
 
+function formatDate(value) {
+  if (!value) return "Date unavailable";
+  const parsed = new Date(value.includes("T") ? value : value.replace(" ", "T") + "Z");
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString();
+}
+
 function renderJob(job) {
   const status = job.status || "queued";
-  const progress = Number(job.progress || 0);
+  const progress = Math.max(0, Math.min(100, Number(job.progress || 0)));
   const card = document.createElement("article");
   card.className = "job-card";
+  card.dataset.jobId = job.id;
+  const modelName = job.model_profile === "lite" ? "Wan 2.1 Lite" : "Wan 2.2 High Quality";
+  const video = job.video_url
+    ? `<div class="video-preview"><video controls preload="metadata" src="${escapeHtml(job.video_url)}">Your browser does not support video playback.</video><a class="video-link" href="${escapeHtml(job.video_url)}" target="_blank" rel="noopener" download>↓ Download video</a></div>`
+    : "";
   card.innerHTML = `
-    <div class="job-top"><div class="job-prompt">${escapeHtml(job.prompt)}</div><span class="job-status">${escapeHtml(status)}</span></div>
+    <div class="job-top"><div class="job-prompt">${escapeHtml(job.prompt)}</div><span class="job-status status-${escapeHtml(status)}">${escapeHtml(status.replaceAll("_", " "))}</span></div>
     <div class="progress"><span style="width:${progress}%"></span></div>
-    <div class="job-meta"><span>${escapeHtml(job.mode)}</span><span>${progress}%</span></div>
-    ${job.video_url ? `<a class="video-link" href="${escapeHtml(job.video_url)}" target="_blank" rel="noopener">↗ Open generated video</a>` : ""}
+    <div class="job-meta"><span>${escapeHtml(modelName)} · ${escapeHtml(job.mode)}</span><span>${progress}%</span></div>
+    <div class="job-details"><span>${escapeHtml(job.resolution || "720p")} · ${escapeHtml(job.aspect_ratio || "16:9")} · ${escapeHtml(job.duration_seconds || 5)} sec</span><span>${escapeHtml(formatDate(job.created_at))}</span></div>
+    ${video}
     ${job.error ? `<div class="job-error">${escapeHtml(job.error)}</div>` : ""}
+    <div class="job-actions"><button class="delete-job" type="button" data-delete-id="${escapeHtml(job.id)}">Delete from history</button></div>
   `;
   return card;
 }
 
+function showJobs(items) {
+  jobsContainer.replaceChildren();
+  if (!items.length) {
+    jobsContainer.innerHTML = '<div class="empty-state"><div class="empty-orbit">✦</div><strong>Your next idea starts here.</strong><span>Generated videos will appear in this workspace.</span></div>';
+    return;
+  }
+  items.forEach(job => jobsContainer.appendChild(renderJob(job)));
+}
+
 async function loadJobs() {
   try {
-    const data = await api("/api/generations");
-    jobsContainer.replaceChildren();
-    if (!data.items.length) {
-      jobsContainer.innerHTML = '<div class="empty-state"><div class="empty-orbit">✦</div><strong>Your next idea starts here.</strong><span>Generated videos will appear in this workspace.</span></div>';
-      return;
-    }
-    data.items.forEach(job => jobsContainer.appendChild(renderJob(job)));
-    data.items.filter(job => !["completed", "failed"].includes(job.status)).forEach(job => pollJob(job.id));
+    const data = await api("/api/generations?limit=50");
+    showJobs(data.items || []);
+    (data.items || []).filter(job => !["completed", "failed"].includes(job.status)).forEach(job => pollJob(job.id));
   } catch (error) {
     message.textContent = error.message;
   }
@@ -150,22 +165,40 @@ async function pollJob(id) {
   polling.add(id);
   try {
     let finished = false;
-    while (!finished) {
+    let attempts = 0;
+    while (!finished && attempts < 450) {
       await new Promise(resolve => setTimeout(resolve, 4000));
+      attempts += 1;
       const job = await api(`/api/generations/${encodeURIComponent(id)}`);
       const card = renderJob(job);
       const existing = jobsContainer.querySelector(`[data-job-id="${CSS.escape(id)}"]`);
-      card.dataset.jobId = id;
       if (existing) existing.replaceWith(card);
       else jobsContainer.prepend(card);
       finished = ["completed", "failed"].includes(job.status);
     }
+    if (!finished) message.textContent = "This generation is taking a while. Refresh the workspace to check it again.";
   } catch (error) {
     message.textContent = error.message;
   } finally {
     polling.delete(id);
   }
 }
+
+jobsContainer.addEventListener("click", async event => {
+  const button = event.target.closest("[data-delete-id]");
+  if (!button) return;
+  const id = button.dataset.deleteId;
+  if (!confirm("Remove this generation from your history? This does not delete a video file already stored by the worker.")) return;
+  button.disabled = true;
+  try {
+    await api(`/api/generations/${encodeURIComponent(id)}`, { method: "DELETE" });
+    button.closest(".job-card")?.remove();
+    if (!jobsContainer.querySelector(".job-card")) showJobs([]);
+  } catch (error) {
+    message.textContent = error.message;
+    button.disabled = false;
+  }
+});
 
 form.addEventListener("submit", async event => {
   event.preventDefault();
@@ -186,7 +219,7 @@ form.addEventListener("submit", async event => {
   if (selectedImage) body.append("image", selectedImage);
   try {
     const result = await api("/api/generations", { method: "POST", body });
-    message.textContent = "Generation submitted to the GPU worker.";
+    message.textContent = "Generation submitted. Live status will appear below.";
     promptInput.value = "";
     charCount.textContent = "0 / 2000";
     await loadJobs();
