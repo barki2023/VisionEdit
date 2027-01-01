@@ -66,7 +66,7 @@ async def export_timeline(
 ):
     if not 1 <= len(clips) <= 8:
         raise HTTPException(status_code=400, detail="Add between 1 and 8 video clips.")
-    if transition not in {"none", "fade"}:
+    if transition not in {"none", "fade", "crossfade"}:
         raise HTTPException(status_code=400, detail="Invalid transition option.")
     title = title.strip()
     subtitle = subtitle.strip()
@@ -144,17 +144,48 @@ async def export_timeline(
             _run(command, f"Could not process clip {index + 1}. Check the video file.")
             normalized.append(target)
 
-        concat_file = job_dir / "concat.txt"
-        concat_file.write_text(
-            "".join(f"file '{p.as_posix()}'\n" for p in normalized),
-            encoding="utf-8",
-        )
         assembled = job_dir / "assembled.mp4"
-        _run(
-            [ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file),
-             "-c", "copy", str(assembled)],
-            "Could not assemble the timeline.",
-        )
+        if transition == "crossfade" and len(normalized) > 1:
+            fade_duration = min(0.5, min(selected_durations) / 2)
+            inputs = []
+            for path in normalized:
+                inputs += ["-i", str(path)]
+            filters = []
+            video_label = "0:v"
+            audio_label = "0:a"
+            elapsed = selected_durations[0]
+            for index in range(1, len(normalized)):
+                next_video = f"v{index}"
+                next_audio = f"a{index}"
+                offset = elapsed - fade_duration * index
+                filters.append(
+                    f"[{video_label}][{index}:v]xfade=transition=fade:duration={fade_duration:.3f}:offset={offset:.3f}[{next_video}]"
+                )
+                filters.append(
+                    f"[{audio_label}][{index}:a]acrossfade=d={fade_duration:.3f}:c1=tri:c2=tri[{next_audio}]"
+                )
+                video_label = next_video
+                audio_label = next_audio
+                elapsed += selected_durations[index]
+            _run(
+                [ffmpeg, "-y", *inputs, "-filter_complex", ";".join(filters),
+                 "-map", f"[{video_label}]", "-map", f"[{audio_label}]",
+                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+                 "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
+                 str(assembled)],
+                "Could not create the crossfade transition. Try shorter clips or use Fade/Hard cuts.",
+            )
+        else:
+            concat_file = job_dir / "concat.txt"
+            concat_file.write_text(
+                "".join(f"file '{p.as_posix()}'\n" for p in normalized),
+                encoding="utf-8",
+            )
+            _run(
+                [ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file),
+                 "-c", "copy", str(assembled)],
+                "Could not assemble the timeline.",
+            )
 
         if music is not None:
             if music.content_type not in AUDIO_TYPES:
@@ -203,7 +234,7 @@ async def export_timeline(
             command += ["-map", "0:v:0", "-map", "0:a:0"]
 
         command += [
-            "-t", f"{sum(selected_durations):.3f}",
+            "-t", f"{sum(selected_durations) - (min(0.5, min(selected_durations) / 2) * (len(normalized) - 1) if transition == \"crossfade\" else 0):.3f}",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
             "-movflags", "+faststart", str(output_path),
