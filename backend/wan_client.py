@@ -10,21 +10,49 @@ class WanServiceError(Exception):
 
 
 class WanClient:
-    """HTTP adapter for a remote Wan2.2 worker.
-
-    Worker contract:
-      POST /v1/generations (multipart form)
-      GET  /v1/generations/{generation_id}
-
-    The worker runs Wan2.2-TI2V-5B on a GPU machine. VisionEdit itself
-    does not download or execute the model inside Codespaces.
-    """
+    """HTTP adapter for a remote Wan2.2 worker."""
 
     def _headers(self) -> dict[str, str]:
         headers = {"Accept": "application/json"}
         if settings.wan_api_key:
             headers["Authorization"] = f"Bearer {settings.wan_api_key}"
         return headers
+
+    async def worker_health(self) -> dict[str, Any]:
+        """Return the worker's real readiness state, not merely URL configuration."""
+        if not settings.wan_configured:
+            return {
+                "reachable": False,
+                "ready": False,
+                "status": "not_configured",
+                "gpu_available": False,
+                "model_ready": False,
+                "detail": "WAN_API_URL is not configured.",
+            }
+        try:
+            async with httpx.AsyncClient(timeout=5) as client:
+                response = await client.get(f"{settings.wan_api_url}/health")
+                response.raise_for_status()
+                payload = response.json()
+            return {
+                "reachable": True,
+                "ready": payload.get("status") == "ready",
+                "status": payload.get("status", "unknown"),
+                "gpu_available": bool(payload.get("gpu_available")),
+                "gpu_name": payload.get("gpu_name"),
+                "model_ready": bool(payload.get("model_ready")),
+                "model_files_present": bool(payload.get("model_files_present")),
+                "detail": None,
+            }
+        except (httpx.HTTPError, ValueError) as exc:
+            return {
+                "reachable": False,
+                "ready": False,
+                "status": "unreachable",
+                "gpu_available": False,
+                "model_ready": False,
+                "detail": str(exc),
+            }
 
     async def create_generation(
         self,
