@@ -4,9 +4,13 @@ set -euo pipefail
 MODEL_PROFILE="${MODEL_PROFILE:-high_quality}"
 MIN_VRAM_MIB=24576
 if [[ "$MODEL_PROFILE" == "lite" ]]; then MIN_VRAM_MIB=8387; fi
+if [[ "$MODEL_PROFILE" != "lite" && "$MODEL_PROFILE" != "high_quality" ]]; then
+  echo "FAIL: MODEL_PROFILE must be lite or high_quality."
+  exit 1
+fi
 MIN_DISK_GIB=50
 
-echo "VisionEdit Wan 2.2 host preflight"
+echo "VisionEdit GPU worker host preflight"
 echo "--------------------------------"
 
 if ! command -v nvidia-smi >/dev/null 2>&1; then
@@ -36,7 +40,11 @@ echo "GPU: $GPU_NAME"
 echo "VRAM: ${VRAM_MIB} MiB"
 
 if (( VRAM_MIB < MIN_VRAM_MIB )); then
-  echo "FAIL: Wan 2.2 TI2V-5B official 720p workflow targets at least 24 GB VRAM."
+  if [[ "$MODEL_PROFILE" == "lite" ]]; then
+    echo "FAIL: Lite needs about 8.2 GiB VRAM as a minimum planning target; actual needs vary."
+  else
+    echo "FAIL: High Quality Wan 2.2 targets at least 24 GB VRAM for the documented workflow."
+  fi
   exit 1
 fi
 
@@ -54,4 +62,5 @@ else
   echo "OK: worker/.env exists (contents not displayed)."
 fi
 
-echo "PASS: Basic host checks passed. This does not yet verify CUDA container access or complete model inference."
+echo "PASS: Basic host checks passed for profile: $MODEL_PROFILE."
+echo "This does not yet verify CUDA container access, model download, or complete video generation."
