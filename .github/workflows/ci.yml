@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   syntax:
-    name: Python and JavaScript syntax
+    name: Python, JavaScript and notebook checks
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -33,3 +33,24 @@ jobs:
 
       - name: Check frontend JavaScript
         run: node --check frontend/app.js
+
+      - name: Validate Kaggle notebook JSON and Python cells
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          notebooks = sorted(Path("kaggle").glob("*.ipynb"))
+          if not notebooks:
+              raise SystemExit("No Kaggle notebooks found.")
+
+          for path in notebooks:
+              notebook = json.loads(path.read_text(encoding="utf-8"))
+              if notebook.get("nbformat") != 4:
+                  raise SystemExit(f"{path}: expected notebook format 4")
+              for index, cell in enumerate(notebook.get("cells", []), start=1):
+                  if cell.get("cell_type") == "code":
+                      source = "".join(cell.get("source", []))
+                      compile(source, f"{path}:cell-{index}", "exec")
+              print(f"Validated {path}")
+          PY
